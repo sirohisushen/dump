@@ -76,12 +76,24 @@ type HomeData = {
   profile: Profile | null;
   groups: GroupSummary[];
   tiles: Record<string, Tile>;
+  roll: number; // random per fetch — drives tilt/spot/colorway
 };
 
 // in-memory cache: remounts paint instantly, then revalidate in the background
 let cache: HomeData | null = null;
 
-const EXTRA_LABELS = ['GOATED 🐐', 'NO NOTES 🧏', 'ART 🎨', 'PEAK 🤌', 'ARCHIVED 🗃️'];
+const EXTRA_LABELS = [
+  'GOATED 🐐',
+  'NO NOTES 🧏',
+  'ART 🎨',
+  'PEAK 🤌',
+  'ARCHIVED 🗃️',
+  'CINEMA 🍿',
+  'MAYHEM 😈',
+  'CORE MEMORY 🧠',
+  'CANON EVENT 📸',
+  '10/10 ⭐',
+];
 
 async function fetchHomeData(user: User): Promise<HomeData> {
   const [profile, groups] = await Promise.all([
@@ -176,18 +188,16 @@ async function fetchHomeData(user: User): Promise<HomeData> {
         : 0;
 
       const options: Sticker[] = [];
-      if (certified) {
-        options.push({ kind: 'label', text: 'CERTIFIED 🤙' });
-        options.push({ kind: 'label', text: 'CERTIFIED 🤙' });
-      }
-      if (fresh) {
-        options.push({ kind: 'label', text: 'FRESH DROP' });
-        options.push({ kind: 'label', text: 'FRESH DROP' });
-      }
+      if (certified) options.push({ kind: 'label', text: 'CERTIFIED 🤙' });
+      if (fresh) options.push({ kind: 'label', text: 'FRESH DROP' });
       if (cooked) options.push({ kind: 'label', text: 'COOKED 💀' });
       if (unseen > 0) options.push({ kind: 'label', text: `${unseen} UNSEEN 👀` });
-      if (g.mediaCount >= 15) {
-        options.push({ kind: 'label', text: EXTRA_LABELS[seed % EXTRA_LABELS.length] ?? '🤙' });
+      if (g.mediaCount > 0) {
+        // every group can roll a silly label — keeps it random, not earned-only
+        options.push({
+          kind: 'label',
+          text: EXTRA_LABELS[Math.floor(Math.random() * EXTRA_LABELS.length)] ?? '🤙',
+        });
       }
 
       const topEmoji = [...(a?.emojiCounts.entries() ?? [])].sort((x, y) => y[1] - x[1])[0];
@@ -216,7 +226,7 @@ async function fetchHomeData(user: User): Promise<HomeData> {
     }
   }
 
-  return { profile, groups, tiles };
+  return { profile, groups, tiles, roll: Math.floor(Math.random() * 997) };
 }
 
 // ---------- screen ----------
@@ -288,6 +298,25 @@ export function Home() {
   const profile = data?.profile ?? null;
   const groups = data?.groups ?? [];
   const tiles = data?.tiles ?? {};
+
+  /** tap the subtitle: instant client-side sticker shuffle, no fetch */
+  function rerollStickers() {
+    setData((d) => {
+      if (!d) return d;
+      const tiles: Record<string, Tile> = {};
+      for (const [id, tile] of Object.entries(d.tiles)) {
+        const pool: Sticker[] = [{ kind: 'none' }];
+        for (const text of EXTRA_LABELS) pool.push({ kind: 'label', text });
+        pool.push({
+          kind: 'emoji',
+          emoji: POSTER_EMOJIS[Math.floor(Math.random() * POSTER_EMOJIS.length)] ?? '🤙',
+          count: 2 + Math.floor(Math.random() * 9),
+        });
+        tiles[id] = { ...tile, sticker: pool[Math.floor(Math.random() * pool.length)] ?? { kind: 'none' } };
+      }
+      return { ...d, tiles, roll: Math.floor(Math.random() * 997) };
+    });
+  }
 
   async function saveName() {
     if (!user || !nameDraft.trim()) return;
@@ -368,11 +397,11 @@ export function Home() {
         <h1 className="px-1 text-2xl font-black tracking-tight">
           hey {profile?.displayName ?? 'there'}
         </h1>
-        <p className="mb-4 mt-1 px-1 text-sm text-muted">
+        <button onClick={rerollStickers} className="mb-4 mt-1 block px-1 text-sm text-muted transition active:opacity-60">
           {groups.length === 0
             ? 'Your hangouts live here. Start the first one.'
-            : `${groups.length} ${groups.length === 1 ? 'hangout' : 'hangouts'}`}
-        </p>
+            : `${groups.length} ${groups.length === 1 ? 'hangout' : 'hangouts'} 🎲`}
+        </button>
 
         <div className="grid grid-cols-2 gap-3 pb-4">
           {groups.map((g, i) => {
@@ -384,7 +413,7 @@ export function Home() {
                 onClick={() => navigate(`/g/${g.id}`)}
                 className="relative aspect-square overflow-hidden rounded-card border border-line bg-card text-left transition active:scale-[0.97]"
               >
-                <StickerBadge sticker={sticker} seed={i + 3} />
+                <StickerBadge sticker={sticker} seed={i + 1 + (data?.roll ?? 0)} />
                 {items.length > 0 ? (
                   items.length === 1 ? (
                     <CoverImage item={items[0]!} className="absolute inset-0 size-full" />
