@@ -1,4 +1,4 @@
-const CONTACT_EMAIL = 'dumpapp.contact@gmail.com'; // ← replace with your real address before publishing
+const CONTACT_EMAIL = 'shanesirohi@gmail.com';
 
 /**
  * Shared shell for the legal pages. No session needed — these are
