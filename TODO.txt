@@ -1,0 +1,29 @@
+DUMP — THINGS TO CHANGE LATER
+(backlog from user review, newest context first)
+
+[1] COMMENTS: NO PFP
+    Comment rows in the viewer sheet show only an initial letter bubble.
+    Should show the commenter's real profile picture (with initial
+    fallback), like every other avatar in the app.
+    Files: GroupGallery.tsx (Viewer -> comments list), lib: profiles
+    avatar_path needs to be joined/fetched alongside display names.
+
+[2] MEMBERS + PRESENCE CLUSTERING
+    a) The top-left presence cluster only shows up to 4 peers with
+       initials — it should show ALL members with their real pfps
+       (stacked avatars), with the owner visually first/distinguishable.
+    b) Add a tight avatar cluster pinned at the very bottom of the group
+       screen: "watching right now" — live users' pfps, real-time,
+       subtle (like Instagram live viewers). Tapping it could open the
+       squad sheet.
+    Files: GroupGallery.tsx (presence row + new bottom cluster),
+    lib/groups.ts listMembers (already fetches avatar_path).
+
+[3] ONBOARDING
+    Very short + lean first-run coach: 3 quick beats max, skippable,
+    shows once per install (localStorage):
+      1. Create a dump -> share the link
+      2. Everyone opens the link (PIN if set) and dumps photos
+      3. React, comment, collage, download full-res
+    Consider: small overlay cards on first Home visit instead of a
+    separate screen. Keep zero-friction: one "got it" button.

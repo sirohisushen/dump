@@ -174,6 +174,8 @@ export function Profile() {
           </Button>
         )}
         <p className="text-center text-[0.65rem] text-muted">
+          <Link to="/review" className="underline">review</Link>
+          {' · '}
           <Link to="/privacy" className="underline">privacy</Link>
           {' · '}
           <Link to="/terms" className="underline">terms</Link>

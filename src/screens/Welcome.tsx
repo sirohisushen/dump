@@ -27,6 +27,8 @@ export function Welcome() {
           got an invite link? open it — you&apos;re in. 🤙
         </p>
         <p className="pt-2 text-center text-[0.65rem] text-muted">
+          <Link to="/review" className="underline">review</Link>
+          {' · '}
           <Link to="/privacy" className="underline">privacy</Link>
           {' · '}
           <Link to="/terms" className="underline">terms</Link>

@@ -17,6 +17,7 @@ import { Profile } from './screens/Profile';
 import { BottomNav } from './components/BottomNav';
 import { ShakaMark } from './components/Logo';
 import { PrivacyPolicy, Terms } from './screens/Legal';
+import { Review } from './screens/Review';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -75,6 +76,7 @@ function Shell({ session }: { session: Session | null }) {
         />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<Terms />} />
+        <Route path="/review" element={<Review />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
