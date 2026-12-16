@@ -23,6 +23,7 @@ import { listComments, addComment, timeAgo, type Comment } from '../lib/comments
 import { supabase } from '../lib/supabase';
 import { CelebrationToast, Confetti, randomCelebration } from '../components/Confetti';
 import { PhotoMenu } from '../components/PhotoMenu';
+import { Collage } from '../components/Collage';
 
 type Peer = { name: string; leftAt: number | null };
 
@@ -46,7 +47,7 @@ export function GroupGallery({
   const [reactions, setReactions] = useState<ReactionRow[]>([]);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [viewerItem, setViewerItem] = useState<MediaItem | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [menu, setMenu] = useState<
     { item: MediaItem; rect: { top: number; left: number; width: number; height: number } } | null
   >(null);
@@ -56,6 +57,7 @@ export function GroupGallery({
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
   const [celebration, setCelebration] = useState<{ id: number; text: string } | null>(null);
   const [burst, setBurst] = useState(0);
+  const [collageOpen, setCollageOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const firstNewRef = useRef<HTMLDivElement>(null);
 
@@ -351,8 +353,8 @@ export function GroupGallery({
         </button>
       </header>
 
-      {/* presence row */}
-      <div className="flex items-center justify-between px-4 pt-3">
+      {/* presence row + collage entry */}
+      <div className="flex min-h-11 items-center justify-between px-4 pt-3">
         {peerList.length > 0 && (
           <div className="flex items-center gap-2">
             <div className="flex -space-x-2">
@@ -374,6 +376,14 @@ export function GroupGallery({
               {hereNow > 0 ? `${hereNow} here` : 'just left'}
             </span>
           </div>
+        )}
+        {(items?.length ?? 0) >= 2 && (
+          <button
+            onClick={() => setCollageOpen(true)}
+            className="no-select rounded-full border border-line bg-card px-3 py-1.5 text-xs font-bold text-paper/80 transition active:scale-95"
+          >
+            ▦ collage
+          </button>
         )}
       </div>
 
@@ -418,7 +428,7 @@ export function GroupGallery({
                 owner={owners[item.ownerId]}
                 reactionCounts={reactionCounts.get(item.id)}
                 lifted={menu?.item.id === item.id}
-                onOpen={() => setViewerItem(item)}
+                onOpen={() => setViewerIndex(i)}
                 onLongPress={(rect) => setMenu({ item, rect })}
                 onReact={(emoji) => react(item.id, emoji)}
               />
@@ -482,17 +492,25 @@ export function GroupGallery({
         />
       )}
 
-      {viewerItem && (
+      {viewerIndex !== null && items && items.length > 0 && (
         <Viewer
-          item={viewerItem}
+          items={items}
+          index={Math.min(viewerIndex, items.length - 1)}
           userId={userId}
-          onClose={() => setViewerItem(null)}
-          canDelete={role === 'owner' || viewerItem.ownerId === userId}
-          onDeleted={() => setViewerItem(null)}
-          myReactions={myReactionsFor(viewerItem.id)}
-          reactionRows={reactions.filter((r) => r.mediaId === viewerItem.id)}
-          onReact={(emoji) => react(viewerItem.id, emoji)}
+          onClose={() => setViewerIndex(null)}
+          onIndex={(i) => setViewerIndex(i)}
+          canDelete={
+            role === 'owner' ||
+            items[Math.min(viewerIndex, items.length - 1)]?.ownerId === userId
+          }
+          onDeleted={(id) => setItems((prev) => prev?.filter((m) => m.id !== id) ?? prev)}
+          reactions={reactions}
+          onReact={(mediaId, emoji) => react(mediaId, emoji)}
         />
+      )}
+
+      {collageOpen && items && (
+        <Collage group={group} items={items} onClose={() => setCollageOpen(false)} />
       )}
     </div>
   );
@@ -557,7 +575,10 @@ function GridCell({
     }
   };
 
-  const src = item.kind === 'video' ? posterUrl(item) : thumbUrl(item, priority ? 960 : 720, priority ? 85 : 80);
+  const src =
+    item.kind === 'video'
+      ? (posterUrl(item) ?? thumbUrl(item, priority ? 960 : 720, priority ? 85 : 80))
+      : thumbUrl(item, priority ? 960 : 720, priority ? 85 : 80);
   const ratio = item.width && item.height ? `${item.width} / ${item.height}` : '4 / 5';
 
   const topReactions = [...(reactionCounts?.entries() ?? [])]
@@ -613,19 +634,20 @@ function GridCell({
             fetchPriority={priority ? 'high' : 'auto'}
           />
         )}
-        {/* uploader attribution — who posted it is 80% of the joke */}
+        {/* uploader attribution — just the face, the grid stays clean */}
         {owner && (
-          <span className="pointer-events-none absolute left-1.5 top-1.5 flex max-w-[70%] items-center gap-1 rounded-full bg-black/55 py-0.5 pl-0.5 pr-2 backdrop-blur-sm">
+          <span className="pointer-events-none absolute left-1.5 top-1.5">
             {owner.avatar ? (
-              <img src={owner.avatar} alt="" className="size-5 rounded-full object-cover" />
+              <img
+                src={owner.avatar}
+                alt=""
+                className="size-6 rounded-full object-cover ring-2 ring-black/50"
+              />
             ) : (
-              <span className="grid size-5 place-items-center rounded-full bg-magenta text-[0.55rem] font-black text-white">
+              <span className="grid size-6 place-items-center rounded-full bg-magenta text-[0.6rem] font-black text-white ring-2 ring-black/50">
                 {owner.name.charAt(0).toUpperCase()}
               </span>
             )}
-            <span className="truncate text-[0.65rem] font-bold text-white/90">
-              {owner.name.split(' ')[0]}
-            </span>
           </span>
         )}
         {item.kind === 'video' && (
@@ -688,24 +710,30 @@ function FadeInImage({
 }
 
 function Viewer({
-  item,
+  items,
+  index,
   userId,
   onClose,
+  onIndex,
   canDelete,
   onDeleted,
-  myReactions,
-  reactionRows,
+  reactions,
   onReact,
 }: {
-  item: MediaItem;
+  items: MediaItem[];
+  index: number;
   userId: string;
   onClose: () => void;
+  onIndex: (i: number) => void;
   canDelete: boolean;
-  onDeleted: () => void;
-  myReactions: Set<string>;
-  reactionRows: ReactionRow[];
-  onReact: (emoji: string) => void;
+  onDeleted: (id: string) => void;
+  reactions: ReactionRow[];
+  onReact: (mediaId: string, emoji: string) => void;
 }) {
+  // the parent clamps index to a valid range and unmounts us when items empty
+  const safeIndex = Math.min(index, items.length - 1);
+  const item = items[safeIndex] as MediaItem;
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -713,9 +741,23 @@ function Viewer({
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
 
-  // comments for this photo, realtime-synced (own inserts are optimistic)
+  // --- swipe pager state ---
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const touch = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null);
+  const prev = index > 0 ? items[index - 1] : null;
+  const next = index < items.length - 1 ? items[index + 1] : null;
+
+  // if the open photo got deleted (by us or realtime), clamp or close
+  useEffect(() => {
+    if (items.length === 0) onClose();
+    else if (index > items.length - 1) onIndex(items.length - 1);
+  }, [items.length, index, onClose, onIndex]);
+
+  // comments for the current photo, realtime-synced (own inserts are optimistic)
   useEffect(() => {
     let cancelled = false;
+    setComments(null);
     listComments(item.id)
       .then((c) => !cancelled && setComments(c))
       .catch(() => !cancelled && setComments([]));
@@ -728,16 +770,16 @@ function Viewer({
         (payload) => {
           const row = payload.new as Record<string, unknown>;
           if (row.user_id === userId) return; // already shown optimistically
-          setComments((prev) =>
-            prev
-              ? [...prev, { id: row.id as string, mediaId: item.id, userId: row.user_id as string, body: row.body as string, createdAt: row.created_at as string, name: null }]
-              : prev,
+          setComments((p) =>
+            p
+              ? [...p, { id: row.id as string, mediaId: item.id, userId: row.user_id as string, body: row.body as string, createdAt: row.created_at as string, name: null }]
+              : p,
           );
           fetchDisplayNames([row.user_id as string]).then((names) =>
-            setComments((prev) =>
-              prev?.map((c) =>
+            setComments((p) =>
+              p?.map((c) =>
                 c.id === row.id ? { ...c, name: names[row.user_id as string] ?? null } : c,
-              ) ?? prev,
+              ) ?? p,
             ),
           );
         },
@@ -757,12 +799,44 @@ function Viewer({
     }
   }, [comments?.length, sheetOpen, comments]);
 
+  function onTouchStart(e: React.TouchEvent) {
+    const t = e.touches[0]!;
+    touch.current = { x: t.clientX, y: t.clientY, axis: null };
+    setDragging(true);
+  }
+  function onTouchMove(e: React.TouchEvent) {
+    const start = touch.current;
+    if (!start) return;
+    const t = e.touches[0]!;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (!start.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      start.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    if (start.axis === 'x') {
+      // rubber-band at the ends
+      if ((!prev && dx > 0) || (!next && dx < 0)) setDragX(dx * 0.25);
+      else setDragX(dx);
+    }
+  }
+  function onTouchEnd() {
+    const start = touch.current;
+    touch.current = null;
+    setDragging(false);
+    if (start?.axis === 'x' && Math.abs(dragX) > 56) {
+      if (dragX < 0 && next) onIndex(index + 1);
+      else if (dragX > 0 && prev) onIndex(index - 1);
+    }
+    setDragX(0);
+  }
+
   async function send() {
     const body = draft.trim();
     if (!body) return;
     setDraft('');
-    setComments((prev) => [
-      ...(prev ?? []),
+    setComments((p) => [
+      ...(p ?? []),
       { id: `optimistic-${crypto.randomUUID()}`, mediaId: item.id, userId, body, createdAt: new Date().toISOString(), name: 'you' },
     ]);
     try {
@@ -784,7 +858,7 @@ function Viewer({
       if (error) throw error;
       const paths = [item.path, ...(item.posterPath ? [item.posterPath] : [])];
       await supabase.storage.from('media').remove(paths);
-      onDeleted();
+      onDeleted(item.id);
     } catch {
       setError('Could not delete.');
       setBusy(false);
@@ -804,7 +878,11 @@ function Viewer({
     }
   }
 
-  // group reactions by emoji -> names, for the who-reacted section
+  // reactions for the current photo, grouped by emoji -> names
+  const myReactions = new Set(
+    reactions.filter((r) => r.mediaId === item.id && r.userId === userId).map((r) => r.emoji),
+  );
+  const reactionRows = reactions.filter((r) => r.mediaId === item.id);
   const byEmoji = new Map<string, string[]>();
   for (const r of reactionRows) {
     const list = byEmoji.get(r.emoji) ?? [];
@@ -812,6 +890,28 @@ function Viewer({
     byEmoji.set(r.emoji, list);
   }
   const commentCount = comments?.length ?? 0;
+
+  const slide = (m: MediaItem | null, active: boolean) => {
+    if (!m) return <div className="size-full" />;
+    return m.kind === 'video' && active ? (
+      <video
+        src={mediaUrl(m)}
+        poster={posterUrl(m) ?? undefined}
+        controls
+        playsInline
+        autoPlay
+        className="max-h-full max-w-full object-contain"
+      />
+    ) : (
+      <img
+        src={mediaUrl(m)}
+        alt={m.originalName ?? 'photo'}
+        loading={active ? 'eager' : 'lazy'}
+        draggable={false}
+        className="max-h-full max-w-full select-none object-contain"
+      />
+    );
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-black/95">
@@ -829,6 +929,9 @@ function Viewer({
         <button onClick={onClose} className="no-select px-2 py-1 text-[0.95rem] text-white/70">
           Close
         </button>
+        <span className="text-xs font-bold tabular-nums text-white/40">
+          {index + 1} / {items.length}
+        </span>
         <div className="flex gap-2">
           {canDelete && (
             <button
@@ -852,22 +955,31 @@ function Viewer({
         </div>
       </header>
 
-      <main className="relative z-10 flex flex-1 items-center justify-center overflow-hidden p-2">
-        {item.kind === 'video' ? (
-          <video
-            src={mediaUrl(item)}
-            poster={posterUrl(item) ?? undefined}
-            controls
-            playsInline
-            className="max-h-full max-w-full"
-          />
-        ) : (
-          <img
-            src={mediaUrl(item)}
-            alt={item.originalName ?? 'photo'}
-            className="max-h-full max-w-full object-contain"
-          />
-        )}
+      {/* swipeable pager: full-resolution originals, neighbors preloaded */}
+      <main
+        className="relative z-10 flex-1 touch-pan-y overflow-hidden"
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchEnd}
+      >
+        <div
+          className={`flex h-full ${dragging ? '' : 'transition-transform duration-200'}`}
+          style={{
+            transform: `translateX(calc(-${index * 100}% + ${dragX}px))`,
+            transitionTimingFunction: 'cubic-bezier(0.2, 0.9, 0.3, 1)',
+          }}
+        >
+          {items.map((m, i) => (
+            <div
+              key={m.id}
+              className="grid h-full w-full shrink-0 place-items-center p-2"
+              aria-hidden={i !== index}
+            >
+              {slide(m, i === index)}
+            </div>
+          ))}
+        </div>
       </main>
 
       <footer className="safe-bottom relative z-10 px-4 pb-3">
@@ -890,7 +1002,7 @@ function Viewer({
             return (
               <button
                 key={emoji}
-                onClick={() => onReact(emoji)}
+                onClick={() => onReact(item.id, emoji)}
                 className={`flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-2 text-[1.8rem] leading-none transition active:scale-90 ${
                   mine ? 'bg-magenta-tint ring-1 ring-magenta' : ''
                 }`}
