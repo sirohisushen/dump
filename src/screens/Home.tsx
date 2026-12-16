@@ -7,6 +7,7 @@ import { listMyGroups, type GroupSummary } from '../lib/groups';
 import { avatarUrl, getProfile, type Profile } from '../lib/profile';
 import { thumbUrl, posterUrl, type MediaItem } from '../lib/media';
 import { isGuest, signUpWithGoogle } from '../lib/session';
+import { InstallBanner } from '../components/InstallBanner';
 
 // ---------- die-cut stickers (baseuikit: white frame, tilt) ----------
 
@@ -392,6 +393,10 @@ export function Home() {
           with Google to keep your groups and create your own.
         </p>
       )}
+
+      <div className="mt-3">
+        <InstallBanner />
+      </div>
 
       <main className="flex-1 pt-2">
         <h1 className="px-1 text-2xl font-black tracking-tight">
