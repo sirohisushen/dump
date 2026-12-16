@@ -4,8 +4,9 @@ import type { User } from '@supabase/supabase-js';
 import { Button } from '../components/Button';
 import { supabase } from '../lib/supabase';
 import { listMyGroups, type GroupSummary } from '../lib/groups';
+import { isGuest, signUpWithGoogle } from '../lib/session';
 
-/** Signed-in home: your groups + create new. */
+/** Signed-in home (includes guests): your groups + create new. */
 export function Home() {
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
@@ -33,6 +34,8 @@ export function Home() {
       setLoading(false);
     });
   }, []);
+
+  const guest = isGuest(user);
 
   async function saveName() {
     if (!user || !nameDraft.trim()) return;
@@ -82,10 +85,26 @@ export function Home() {
         <span className="text-lg font-black tracking-tight">
           dump<span className="text-magenta">.</span>
         </span>
-        <button onClick={signOut} className="no-select px-2 py-1 text-sm text-muted">
-          Sign out
-        </button>
+        {guest ? (
+          <button
+            onClick={() => signUpWithGoogle().catch(() => {})}
+            className="no-select px-2 py-1 text-sm font-bold text-magenta"
+          >
+            Sign up
+          </button>
+        ) : (
+          <button onClick={signOut} className="no-select px-2 py-1 text-sm text-muted">
+            Sign out
+          </button>
+        )}
       </header>
+
+      {guest && (
+        <p className="mb-2 rounded-card border border-line bg-card px-4 py-3 text-sm text-muted">
+          You&apos;re a <span className="font-bold text-paper">guest</span>. Sign up
+          with Google to keep your groups and create your own.
+        </p>
+      )}
 
       <main className="flex-1 pt-2">
         <h1 className="text-3xl font-black tracking-tight">Hey {displayName}</h1>
@@ -118,7 +137,13 @@ export function Home() {
       </main>
 
       <footer className="pb-2 pt-4">
-        <Button onClick={() => navigate('/new')}>Start a new dump</Button>
+        <Button
+          onClick={() =>
+            guest ? signUpWithGoogle().catch(() => {}) : navigate('/new')
+          }
+        >
+          {guest ? 'Sign up to start a dump' : 'Start a new dump'}
+        </Button>
       </footer>
     </div>
   );

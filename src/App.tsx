@@ -47,11 +47,8 @@ export function App() {
         />
         <Route
           path="/g/:id"
-          element={
-            <RequireSession session={session}>
-              <GroupEntry />
-            </RequireSession>
-          }
+          // No session required: the screen turns visitors into guests itself.
+          element={<GroupEntry />}
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
