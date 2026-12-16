@@ -154,8 +154,13 @@ export function GroupGallery({
       ) : (
         // Pinterest-style masonry: natural aspect ratios, edge-to-edge
         <main className="columns-2 flex-1 gap-2 px-2 pb-28 sm:columns-3 [&>*]:mb-2 [&>*]:break-inside-avoid">
-          {items.map((item) => (
-            <GridCell key={item.id} item={item} onOpen={() => setViewerItem(item)} />
+          {items.map((item, i) => (
+            <GridCell
+              key={item.id}
+              item={item}
+              priority={i < 12}
+              onOpen={() => setViewerItem(item)}
+            />
           ))}
         </main>
       )}
@@ -214,10 +219,22 @@ export function GroupGallery({
   );
 }
 
-function GridCell({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
+function GridCell({
+  item,
+  onOpen,
+  priority,
+}: {
+  item: MediaItem;
+  onOpen: () => void;
+  /** First screenful: higher res, eager, so the top of the gallery is crisp. */
+  priority: boolean;
+}) {
   // Photos: CDN thumbnail of the original. Videos: captured poster frame
   // (grid cells are <img>, they can't play video files).
-  const src = item.kind === 'video' ? posterUrl(item) : thumbUrl(item);
+  const src =
+    item.kind === 'video'
+      ? posterUrl(item)
+      : thumbUrl(item, priority ? 960 : 720, priority ? 85 : 80);
   // Real aspect ratio (stored at upload) = no layout shift as images load
   const ratio =
     item.width && item.height ? `${item.width} / ${item.height}` : '4 / 5';
@@ -227,7 +244,14 @@ function GridCell({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
       className="relative block w-full overflow-hidden rounded-xl bg-surface transition duration-150 active:scale-[0.98] active:opacity-90"
       style={{ aspectRatio: ratio }}
     >
-      {src && <FadeInImage src={src} alt={item.originalName ?? 'media'} />}
+      {src && (
+        <FadeInImage
+          src={src}
+          alt={item.originalName ?? 'media'}
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
+        />
+      )}
       {item.kind === 'video' && (
         <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
           <span className="grid size-10 place-items-center rounded-full bg-white/85 text-sm text-black">
@@ -240,13 +264,24 @@ function GridCell({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
 }
 
 /** Images pop in softly instead of popping harshly mid-scroll. */
-function FadeInImage({ src, alt }: { src: string; alt: string }) {
+function FadeInImage({
+  src,
+  alt,
+  loading,
+  fetchPriority,
+}: {
+  src: string;
+  alt: string;
+  loading: 'eager' | 'lazy';
+  fetchPriority: 'high' | 'auto' | 'low';
+}) {
   const [loaded, setLoaded] = useState(false);
   return (
     <img
       src={src}
       alt={alt}
-      loading="lazy"
+      loading={loading}
+      fetchPriority={fetchPriority}
       decoding="async"
       onLoad={() => setLoaded(true)}
       className={`size-full object-cover transition-opacity duration-300 ${
