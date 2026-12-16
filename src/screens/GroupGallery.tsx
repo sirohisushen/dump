@@ -21,6 +21,19 @@ import {
 } from '../lib/reactions';
 import { listComments, addComment, timeAgo, type Comment } from '../lib/comments';
 import { supabase } from '../lib/supabase';
+import {
+  ArrowUp,
+  ChevronUp,
+  Download,
+  LayoutGrid,
+  MessageCircle,
+  Play,
+  Plus,
+  Share,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { CelebrationToast, Confetti, randomCelebration } from '../components/Confetti';
 import { PhotoMenu } from '../components/PhotoMenu';
 import { Collage } from '../components/Collage';
@@ -348,7 +361,11 @@ export function GroupGallery({
         <h1 className="max-w-40 truncate text-[0.95rem] font-black tracking-tight">
           {group.name}
         </h1>
-        <button onClick={shareInvite} className="no-select px-1 py-1 text-sm font-bold text-magenta">
+        <button
+          onClick={shareInvite}
+          className="no-select flex items-center gap-1 px-1 py-1 text-sm font-bold text-magenta"
+        >
+          <UserPlus size={17} strokeWidth={2.5} />
           Invite
         </button>
       </header>
@@ -380,9 +397,10 @@ export function GroupGallery({
         {(items?.length ?? 0) >= 2 && (
           <button
             onClick={() => setCollageOpen(true)}
-            className="no-select rounded-full border border-line bg-card px-3 py-1.5 text-xs font-bold text-paper/80 transition active:scale-95"
+            className="no-select flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-xs font-bold text-paper/80 transition active:scale-95"
           >
-            ▦ collage
+            <LayoutGrid size={14} strokeWidth={2.5} />
+            collage
           </button>
         )}
       </div>
@@ -390,9 +408,10 @@ export function GroupGallery({
       {newIds.size > 0 && (
         <button
           onClick={() => firstNewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-          className="mx-4 mt-3 w-fit rounded-full bg-magenta-tint px-3 py-1 text-xs font-black text-magenta"
+          className="mx-4 mt-3 flex w-fit items-center gap-0.5 rounded-full bg-magenta-tint px-3 py-1 text-xs font-black text-magenta"
         >
-          ↑ {newIds.size} new
+          <ChevronUp size={13} strokeWidth={3} />
+          {newIds.size} new
         </button>
       )}
 
@@ -464,9 +483,9 @@ export function GroupGallery({
             onClick={() => fileInput.current?.click()}
             disabled={uploading}
             aria-label="Add photos or videos"
-            className="no-select fixed bottom-6 right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-3xl font-bold text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
+            className="no-select fixed bottom-6 right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
           >
-            +
+            <Plus size={28} strokeWidth={2.5} />
           </button>
           <input
             ref={fileInput}
@@ -652,8 +671,8 @@ function GridCell({
         )}
         {item.kind === 'video' && (
           <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
-            <span className="grid size-10 place-items-center rounded-full bg-white/85 text-sm text-black">
-              ▶
+            <span className="grid size-10 place-items-center rounded-full bg-white/85 text-black">
+              <Play size={16} fill="currentColor" />
             </span>
           </span>
         )}
@@ -696,6 +715,10 @@ function FadeInImage({
   const [loaded, setLoaded] = useState(false);
   return (
     <img
+      ref={(node) => {
+        // cached images can be complete before onLoad ever fires — show them
+        if (node?.complete && node.naturalWidth > 0) setLoaded(true);
+      }}
       src={src}
       alt={alt}
       loading={loading}
@@ -926,31 +949,41 @@ function Viewer({
       </div>
 
       <header className="safe-top relative z-10 flex items-center justify-between px-4 py-3">
-        <button onClick={onClose} className="no-select px-2 py-1 text-[0.95rem] text-white/70">
-          Close
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="no-select grid size-9 place-items-center rounded-full text-white/70 transition active:scale-90"
+        >
+          <X size={22} strokeWidth={2.5} />
         </button>
         <span className="text-xs font-bold tabular-nums text-white/40">
           {index + 1} / {items.length}
         </span>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-1">
           {canDelete && (
             <button
               onClick={remove}
               disabled={busy}
-              className="no-select px-2 py-1 text-sm font-bold text-coral disabled:opacity-50"
+              className="no-select flex items-center gap-1 px-2 py-1 text-sm font-bold text-coral disabled:opacity-50"
             >
+              <Trash2 size={16} strokeWidth={2.5} />
               Delete
             </button>
           )}
-          <button onClick={share} className="no-select px-2 py-1 text-sm font-bold text-white">
+          <button
+            onClick={share}
+            className="no-select flex items-center gap-1 px-2 py-1 text-sm font-bold text-white"
+          >
+            <Share size={16} strokeWidth={2.5} />
             Share
           </button>
           <button
             onClick={() => downloadMedia(item).catch(() => setError('Could not download.'))}
             disabled={busy}
-            className="no-select rounded-full bg-magenta px-4 py-1.5 text-sm font-bold text-white disabled:opacity-50"
+            className="no-select flex items-center gap-1 rounded-full bg-magenta px-3.5 py-1.5 text-sm font-bold text-white disabled:opacity-50"
           >
-            Download
+            <Download size={16} strokeWidth={2.5} />
+            Save
           </button>
         </div>
       </header>
@@ -988,14 +1021,15 @@ function Viewer({
           onClick={() => setSheetOpen(true)}
           className="mx-auto mb-2 flex items-center gap-1.5 rounded-full border border-line bg-surface/80 px-4 py-1.5 text-xs font-bold text-paper/80 backdrop-blur-lg transition active:scale-95"
         >
-          <span>💬 {commentCount > 0 ? commentCount : ''}</span>
+          <MessageCircle size={14} strokeWidth={2.5} />
+          <span>{commentCount > 0 ? commentCount : ''}</span>
           <span className="text-muted">reactions & comments</span>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="text-muted">
-            <path d="M6 15l6-6 6 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <ChevronUp size={13} strokeWidth={2.5} />
         </button>
 
-        <div className="flex items-center justify-center gap-1 overflow-x-auto rounded-full border border-line bg-surface/80 px-2 py-2.5 backdrop-blur-lg">
+        {/* w-max + mx-auto: centered when it fits, scrollable from the left when it doesn't */}
+        <div className="overflow-x-auto rounded-full border border-line bg-surface/80 backdrop-blur-lg">
+          <div className="mx-auto flex w-max items-center gap-1 px-2 py-2.5">
           {REACTION_EMOJIS.map((emoji) => {
             const mine = myReactions.has(emoji);
             const count = reactionRows.filter((r) => r.emoji === emoji).length;
@@ -1012,6 +1046,7 @@ function Viewer({
               </button>
             );
           })}
+          </div>
         </div>
         {error && <p className="pt-2 text-center text-sm text-coral">{error}</p>}
       </footer>
@@ -1029,9 +1064,7 @@ function Viewer({
             aria-label="Close panel"
             className="no-select grid size-8 place-items-center rounded-full text-muted transition active:scale-90"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <ChevronUp size={18} strokeWidth={2.5} className="rotate-180" />
           </button>
         </div>
 
@@ -1097,7 +1130,7 @@ function Viewer({
             className="no-select grid size-10 shrink-0 place-items-center rounded-full bg-magenta text-white transition active:scale-90 disabled:opacity-40"
             aria-label="Send comment"
           >
-            ↑
+            <ArrowUp size={18} strokeWidth={2.5} />
           </button>
         </form>
       </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { Home, Plus, User } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { isGuest, signUpWithGoogle } from '../lib/session';
 
@@ -31,24 +32,16 @@ export function BottomNav() {
             tab === 'home' ? 'text-paper' : 'text-muted'
           }`}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1v-9.5z"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Home size={24} strokeWidth={tab === 'home' ? 2.5 : 2} />
           <span className="text-[0.6rem] font-bold">home</span>
         </button>
 
         <button
           onClick={() => (guest ? signUpWithGoogle().catch(() => {}) : navigate('/new'))}
           aria-label="New dump"
-          className="no-select -mt-7 grid size-14 place-items-center rounded-full bg-magenta text-3xl font-light text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-90"
+          className="no-select -mt-7 grid size-14 place-items-center rounded-full bg-magenta text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-90"
         >
-          +
+          <Plus size={28} strokeWidth={2.5} />
         </button>
 
         <button
@@ -58,15 +51,7 @@ export function BottomNav() {
             tab === 'profile' ? 'text-paper' : 'text-muted'
           }`}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2" />
-            <path
-              d="M4 21c0-4 3.6-6 8-6s8 2 8 6"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
+          <User size={24} strokeWidth={tab === 'profile' ? 2.5 : 2} />
           <span className="text-[0.6rem] font-bold">you</span>
         </button>
       </div>

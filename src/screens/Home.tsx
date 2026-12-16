@@ -7,6 +7,7 @@ import { listMyGroups, type GroupSummary } from '../lib/groups';
 import { avatarUrl, getProfile, type Profile } from '../lib/profile';
 import { thumbUrl, posterUrl, type MediaItem } from '../lib/media';
 import { isGuest } from '../lib/session';
+import { Play } from 'lucide-react';
 import { InstallBanner } from '../components/InstallBanner';
 
 // ---------- die-cut stickers (baseuikit: white frame, tilt) ----------
@@ -478,8 +479,8 @@ function CoverImage({ item, className = '' }: { item: MediaItem; className?: str
       )}
       {item.kind === 'video' && (
         <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
-          <span className="grid size-6 place-items-center rounded-full bg-white/85 text-[0.6rem] text-black">
-            ▶
+          <span className="grid size-6 place-items-center rounded-full bg-white/85 text-black">
+            <Play size={12} fill="currentColor" />
           </span>
         </span>
       )}
