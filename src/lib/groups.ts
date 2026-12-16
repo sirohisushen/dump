@@ -110,6 +110,9 @@ export async function getGroupWithMembership(
   ]);
 
   if (groupResult.error || !groupResult.data) return null;
+  // A membership read error must never look like "not a member" (that caused
+  // a PIN-screen loop once) — surface it as a failure instead.
+  if (membershipResult.error) throw membershipResult.error;
 
   return {
     group: {
