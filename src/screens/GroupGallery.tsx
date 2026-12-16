@@ -821,7 +821,7 @@ function Viewer({
           </svg>
         </button>
 
-        <div className="flex items-center justify-center gap-1 overflow-x-auto rounded-full border border-line bg-surface/80 px-2 py-2 backdrop-blur-lg">
+        <div className="flex items-center justify-center gap-1 overflow-x-auto rounded-full border border-line bg-surface/80 px-2 py-2.5 backdrop-blur-lg">
           {REACTION_EMOJIS.map((emoji) => {
             const mine = myReactions.has(emoji);
             const count = reactionRows.filter((r) => r.emoji === emoji).length;
@@ -829,12 +829,12 @@ function Viewer({
               <button
                 key={emoji}
                 onClick={() => onReact(emoji)}
-                className={`flex shrink-0 items-center gap-0.5 rounded-full px-2 py-1.5 text-xl transition active:scale-90 ${
+                className={`flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-2 text-[1.6rem] leading-none transition active:scale-90 ${
                   mine ? 'bg-magenta-tint ring-1 ring-magenta' : ''
                 }`}
               >
                 {emoji}
-                {count > 1 && <span className="text-[0.65rem] font-bold text-white/70">{count}</span>}
+                {count > 1 && <span className="ml-0.5 text-[0.7rem] font-bold text-white/70">{count}</span>}
               </button>
             );
           })}

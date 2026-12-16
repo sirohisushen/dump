@@ -8,6 +8,7 @@ export type GroupSummary = {
   createdAt: string;
   role: GroupRole;
   mediaCount: number;
+  membersCount: number;
 };
 
 export type GroupDetail = {
@@ -57,7 +58,7 @@ export async function listMyGroups(): Promise<GroupSummary[]> {
 
   const { data, error } = await supabase
     .from('group_members')
-    .select('role, groups(id, name, created_at, media(count))')
+    .select('role, groups(id, name, created_at, media(count), group_members(count))')
     .eq('user_id', user.id)
     .order('joined_at', { ascending: false });
   if (error) throw error;
@@ -69,6 +70,7 @@ export async function listMyGroups(): Promise<GroupSummary[]> {
       name: string;
       created_at: string;
       media: { count: number }[] | null;
+      group_members: { count: number }[] | null;
     } | null;
   };
 
@@ -82,6 +84,7 @@ export async function listMyGroups(): Promise<GroupSummary[]> {
         createdAt: g.created_at,
         role: row.role as GroupRole,
         mediaCount: g.media?.[0]?.count ?? 0,
+        membersCount: g.group_members?.[0]?.count ?? 0,
       },
     ];
   });

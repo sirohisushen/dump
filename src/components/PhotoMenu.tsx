@@ -52,14 +52,14 @@ export function PhotoMenu({
         <p className="mb-2 text-center text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted">
           React
         </p>
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-5 gap-1.5">
           {REACTION_EMOJIS.map((emoji) => {
             const mine = myReactions.has(emoji);
             return (
               <button
                 key={emoji}
                 onClick={() => onReact(emoji)}
-                className={`grid aspect-square place-items-center rounded-2xl text-2xl transition active:scale-90 ${
+                className={`grid aspect-square place-items-center rounded-2xl text-[1.7rem] transition active:scale-90 ${
                   mine ? 'bg-magenta-tint ring-1 ring-magenta' : 'hover:bg-card'
                 }`}
               >

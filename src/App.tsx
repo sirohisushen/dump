@@ -13,6 +13,7 @@ import { Auth } from './screens/Auth';
 import { Home } from './screens/Home';
 import { CreateGroup } from './screens/CreateGroup';
 import { GroupEntry } from './screens/GroupEntry';
+import { Profile } from './screens/Profile';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -42,6 +43,14 @@ export function App() {
           element={
             <RequireSession session={session}>
               <CreateGroup />
+            </RequireSession>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <RequireSession session={session}>
+              <Profile />
             </RequireSession>
           }
         />
