@@ -7,13 +7,14 @@ import {
   type GroupDetail,
   type GroupRole,
 } from '../lib/groups';
-import { ensureSession, isGuest, signUpWithGoogle } from '../lib/session';
+import { ensureSession, isGuest } from '../lib/session';
+import { GroupGallery } from './GroupGallery';
 
 type EntryState =
   | { status: 'loading' }
   | { status: 'invalid' }
   | { status: 'pin'; group: GroupDetail }
-  | { status: 'member'; group: GroupDetail; role: GroupRole; guest: boolean }
+  | { status: 'member'; group: GroupDetail; role: GroupRole; guest: boolean; userId: string }
   | { status: 'error'; message: string; needsSignIn: boolean };
 
 /**
@@ -52,6 +53,7 @@ export function GroupEntry() {
         group: result.group,
         role: result.role,
         guest: isGuest(user),
+        userId: user.id,
       });
       return;
     }
@@ -79,6 +81,7 @@ export function GroupEntry() {
         group: result.group,
         role: 'member',
         guest: isGuest(user),
+        userId: user.id,
       });
     } catch (e) {
       setState({
@@ -133,7 +136,14 @@ export function GroupEntry() {
     case 'pin':
       return <PinScreen group={state.group} onJoin={handlePinJoin} />;
     case 'member':
-      return <Gallery group={state.group} guest={state.guest} />;
+      return (
+        <GroupGallery
+          group={state.group}
+          role={state.role}
+          guest={state.guest}
+          userId={state.userId}
+        />
+      );
   }
 }
 
@@ -219,83 +229,6 @@ function PinScreen({ group, onJoin }: { group: GroupDetail; onJoin: (pin: string
             {busy ? 'Joining…' : 'Join'}
           </Button>
         </form>
-      </main>
-    </div>
-  );
-}
-
-function Gallery({ group, guest }: { group: GroupDetail; guest: boolean }) {
-  const navigate = useNavigate();
-  const [copied, setCopied] = useState(false);
-  const [linked, setLinked] = useState(false);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
-
-  async function share() {
-    const url = `${window.location.origin}/g/${group.id}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: group.name, url });
-        return;
-      } catch {
-        /* user dismissed — fall through */
-      }
-    }
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
-  async function signUp() {
-    try {
-      await signUpWithGoogle();
-      setLinked(true); // in case the redirect is blocked, show feedback
-    } catch {
-      setErrorBanner('Could not start Google sign-up. Try again.');
-    }
-  }
-
-  return (
-    <div className="safe-top safe-bottom flex min-h-dvh flex-col px-6">
-      <header className="flex h-14 items-center justify-between">
-        <button
-          onClick={() => navigate('/')}
-          className="no-select -ml-2 px-2 py-1 text-[0.95rem] text-muted"
-        >
-          Home
-        </button>
-        <button onClick={share} className="no-select px-2 py-1 text-sm font-bold text-magenta">
-          {copied ? 'Link copied' : 'Invite'}
-        </button>
-      </header>
-
-      {guest && !linked && (
-        <div className="mb-2 flex items-center justify-between gap-3 rounded-card border border-line bg-card px-4 py-3">
-          <p className="text-sm text-muted">
-            You&apos;re a <span className="font-bold text-paper">guest</span> here.
-          </p>
-          <button
-            onClick={signUp}
-            className="no-select shrink-0 text-sm font-bold text-magenta"
-          >
-            Sign up
-          </button>
-        </div>
-      )}
-      {errorBanner && (
-        <p className="mb-2 rounded-xl bg-card px-4 py-3 text-sm text-coral">{errorBanner}</p>
-      )}
-
-      <main className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-        <div className="grid size-20 place-items-center rounded-[1.5rem] bg-magenta text-3xl font-black text-white">
-          {group.name.charAt(0).toUpperCase()}
-        </div>
-        <h1 className="text-2xl font-black tracking-tight">{group.name}</h1>
-        <div className="max-w-64 rounded-card border border-dashed border-line px-6 py-8">
-          <p className="font-bold">Nothing here yet</p>
-          <p className="mt-1 text-sm text-muted">
-            Photos and videos land here. Uploads are next.
-          </p>
-        </div>
       </main>
     </div>
   );
