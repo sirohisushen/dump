@@ -36,13 +36,14 @@ export function posterUrl(item: MediaItem): string | null {
 
 /**
  * Small, compressed grid thumbnail via ImageKit's CDN transform of the
- * original (no extra storage). Falls back to the original when ImageKit
- * isn't configured — the app stays fully functional either way.
+ * original (no extra storage). Requires an ImageKit "Web Server" origin
+ * pinned to the Supabase media bucket (see .env.example), so the ImageKit
+ * account can only ever transform our own images. Falls back to the
+ * original when ImageKit isn't configured.
  */
-export function thumbUrl(item: MediaItem, width = 480): string {
-  const original = mediaUrl(item);
-  if (!IMAGEKIT_ENDPOINT) return original;
-  return `${IMAGEKIT_ENDPOINT}/${original}?tr=w-${width},q-70,fo-auto`;
+export function thumbUrl(item: Pick<MediaItem, 'path'>, width = 480): string {
+  if (!IMAGEKIT_ENDPOINT) return mediaUrl(item);
+  return `${IMAGEKIT_ENDPOINT}/${item.path}?tr=w-${width},q-70,fo-auto`;
 }
 
 // ---------- reading ----------
