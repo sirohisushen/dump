@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { Button } from '../components/Button';
@@ -8,7 +8,7 @@ import { avatarUrl, getProfile, type Profile } from '../lib/profile';
 import { thumbUrl, posterUrl, type MediaItem } from '../lib/media';
 import { isGuest, signUpWithGoogle } from '../lib/session';
 
-// ---------- die-cut stickers (baseuikit: white frame, slight tilt) ----------
+// ---------- die-cut stickers (baseuikit: white frame, tilt) ----------
 
 type Sticker =
   | { kind: 'label'; text: string }
@@ -16,35 +16,48 @@ type Sticker =
   | { kind: 'emoji'; emoji: string; count: number }
   | { kind: 'none' };
 
-const POSTER_EMOJIS = ['🤙', '💀', '🔥', '👀', '📸', '💅', '🗣️'];
+const POSTER_EMOJIS = ['🤙', '💀', '🔥', '👀', '📸', '💅', '🗣️', '🐐'];
 const TILTS = [-6, -4, -2, 2, 4, 6];
 // die-cut stamps live on a top corner, safely inside the tile (baseuikit)
 const SPOTS = [
-  { top: '10px', left: '10px' },
-  { top: '10px', right: '10px' },
+  { top: '8px', left: '8px' },
+  { top: '8px', right: '8px' },
+];
+// random die-cut colorways per load
+const COLORWAYS = [
+  'bg-paper text-ink',
+  'bg-magenta text-white',
+  'bg-coral text-white',
+  'bg-blush text-ink',
+  'bg-white text-ink',
+  'bg-ink text-paper',
 ];
 
-function StickerBadge({ sticker, seed }: { sticker: Sticker; seed: number }) {  if (sticker.kind === 'none') return null;
+function StickerBadge({ sticker, seed }: { sticker: Sticker; seed: number }) {
+  if (sticker.kind === 'none') return null;
   const tilt = TILTS[seed % TILTS.length];
   const spot = SPOTS[(seed >> 1) % SPOTS.length];
+  const colorway = COLORWAYS[(seed >> 2) % COLORWAYS.length] ?? 'bg-paper text-ink';
   return (
     <span
-      className="absolute z-10 flex max-w-[85%] items-center gap-1 rounded-full border-[3px] border-white bg-paper px-2 py-0.5 text-[0.58rem] font-black uppercase tracking-wide text-ink shadow-[0_4px_16px_rgba(0,0,0,0.45)]"
+      className={`absolute z-10 flex max-w-[72%] items-center gap-1 rounded-full border-2 px-1.5 py-0.5 text-[0.52rem] font-black uppercase tracking-wide shadow-[0_3px_12px_rgba(0,0,0,0.45)] ${colorway} ${
+        colorway.includes('bg-white') ? 'border-magenta' : 'border-white'
+      }`}
       style={{ transform: `rotate(${tilt}deg)`, ...spot }}
     >
       {sticker.kind === 'label' && <span className="truncate">{sticker.text}</span>}
       {sticker.kind === 'emoji' && (
         <>
           {sticker.emoji}
-          <span className="text-ink/60">×{sticker.count}</span>
+          <span className="opacity-60">×{sticker.count}</span>
         </>
       )}
       {sticker.kind === 'poster' && (
         <>
           {sticker.avatar ? (
-            <img src={sticker.avatar} alt="" className="size-4 shrink-0 rounded-full object-cover" />
+            <img src={sticker.avatar} alt="" className="size-3.5 shrink-0 rounded-full object-cover" />
           ) : (
-            <span className="grid size-4 shrink-0 place-items-center rounded-full bg-magenta text-[0.5rem] text-white">
+            <span className="grid size-3.5 shrink-0 place-items-center rounded-full bg-magenta text-[0.45rem] text-white">
               {sticker.name.charAt(0).toUpperCase()}
             </span>
           )}
@@ -56,162 +69,225 @@ function StickerBadge({ sticker, seed }: { sticker: Sticker; seed: number }) {  
   );
 }
 
+// ---------- data (cache-first live refresh) ----------
+
+type Tile = { items: MediaItem[]; sticker: Sticker };
+type HomeData = {
+  profile: Profile | null;
+  groups: GroupSummary[];
+  tiles: Record<string, Tile>;
+};
+
+// in-memory cache: remounts paint instantly, then revalidate in the background
+let cache: HomeData | null = null;
+
+const EXTRA_LABELS = ['GOATED 🐐', 'NO NOTES 🧏', 'ART 🎨', 'PEAK 🤌', 'ARCHIVED 🗃️'];
+
+async function fetchHomeData(user: User): Promise<HomeData> {
+  const [profile, groups] = await Promise.all([
+    getProfile(user.id),
+    listMyGroups().catch(() => []),
+  ]);
+
+  const tiles: Record<string, Tile> = {};
+  if (groups.length > 0) {
+    const ids = groups.map((g) => g.id);
+
+    const [{ data: mediaRows }, { data: reactionRows }] = await Promise.all([
+      supabase
+        .from('media')
+        .select('id, group_id, owner_id, path, poster_path, kind, width, height, created_at')
+        .in('group_id', ids)
+        .order('created_at', { ascending: false })
+        .limit(500),
+      supabase
+        .from('reactions')
+        .select('emoji, media!inner(group_id)')
+        .in('media.group_id', ids),
+    ]);
+
+    type Agg = {
+      items: MediaItem[];
+      latest: string | null;
+      owners: Set<string>;
+      emojiCounts: Map<string, number>;
+    };
+    const agg: Record<string, Agg> = {};
+    for (const row of mediaRows ?? []) {
+      const a = (agg[row.group_id] ??= {
+        items: [],
+        latest: null,
+        owners: new Set(),
+        emojiCounts: new Map(),
+      });
+      if (a.items.length < 6) {
+        a.items.push({
+          id: row.id,
+          groupId: row.group_id,
+          ownerId: row.owner_id,
+          path: row.path,
+          posterPath: row.poster_path,
+          mimeType: '',
+          kind: row.kind,
+          sizeBytes: null,
+          width: row.width,
+          height: row.height,
+          originalName: null,
+          createdAt: row.created_at,
+        });
+      }
+      if (!a.latest) a.latest = row.created_at;
+      a.owners.add(row.owner_id);
+    }
+    for (const r of reactionRows ?? []) {
+      const groupId = (r.media as unknown as { group_id: string } | null)?.group_id;
+      const a = groupId ? agg[groupId] : undefined;
+      if (a) a.emojiCounts.set(r.emoji, (a.emojiCounts.get(r.emoji) ?? 0) + 1);
+    }
+
+    const posterIds = Object.values(agg)
+      .map((a) => a.items[0]?.ownerId)
+      .filter((id): id is string => Boolean(id));
+    const { data: profileRows } = await supabase
+      .from('profiles')
+      .select('id, display_name, avatar_path')
+      .in('id', posterIds.length > 0 ? posterIds : ['00000000-0000-0000-0000-000000000000']);
+    const profilesById = new Map(
+      (profileRows ?? []).map((p) => [
+        p.id,
+        { name: p.display_name as string, avatar: (p.avatar_path as string | null) ?? null },
+      ]),
+    );
+
+    let seed = Math.floor(Math.random() * 97);
+    for (const g of groups) {
+      const a = agg[g.id];
+      const items = a?.items ?? [];
+      const latest = a?.latest ?? null;
+      const fresh = latest ? Date.now() - new Date(latest).getTime() < 15 * 60 * 1000 : false;
+      const certified =
+        (a?.owners.size ?? 0) >= g.membersCount && g.mediaCount > 0 && g.membersCount > 1;
+      const cooked = ((a?.emojiCounts.get('🖕') ?? 0) + (a?.emojiCounts.get('🤡') ?? 0)) >= 5;
+
+      const seenKey = `dump:seen:${g.id}`;
+      const seenAt = localStorage.getItem(seenKey);
+      const unseen = seenAt
+        ? items.filter((m) => new Date(m.createdAt).getTime() > new Date(seenAt).getTime()).length
+        : 0;
+
+      const options: Sticker[] = [];
+      if (certified) {
+        options.push({ kind: 'label', text: 'CERTIFIED 🤙' });
+        options.push({ kind: 'label', text: 'CERTIFIED 🤙' });
+      }
+      if (fresh) {
+        options.push({ kind: 'label', text: 'FRESH DROP' });
+        options.push({ kind: 'label', text: 'FRESH DROP' });
+      }
+      if (cooked) options.push({ kind: 'label', text: 'COOKED 💀' });
+      if (unseen > 0) options.push({ kind: 'label', text: `${unseen} UNSEEN 👀` });
+      if (g.mediaCount >= 15) {
+        options.push({ kind: 'label', text: EXTRA_LABELS[seed % EXTRA_LABELS.length] ?? '🤙' });
+      }
+
+      const topEmoji = [...(a?.emojiCounts.entries() ?? [])].sort((x, y) => y[1] - x[1])[0];
+      if (topEmoji && topEmoji[1] >= 3) {
+        options.push({ kind: 'emoji', emoji: topEmoji[0], count: topEmoji[1] });
+      }
+
+      const posterId = items[0]?.ownerId;
+      const poster = posterId ? profilesById.get(posterId) : undefined;
+      if (poster && !fresh) {
+        options.push({
+          kind: 'poster',
+          name: poster.name,
+          avatar: avatarUrl(poster.avatar),
+          emoji: POSTER_EMOJIS[seed % POSTER_EMOJIS.length] ?? '🤙',
+        });
+      }
+
+      seed = (seed * 31 + 17) % 997;
+      const sticker: Sticker =
+        options.length === 0 || Math.random() < 0.2
+          ? { kind: 'none' }
+          : (options[Math.floor(Math.random() * options.length)] ?? { kind: 'none' });
+
+      tiles[g.id] = { items, sticker };
+    }
+  }
+
+  return { profile, groups, tiles };
+}
+
 // ---------- screen ----------
 
 /** Signed-in home (includes guests): your hangouts as a sticker-covered tile grid. */
 export function Home() {
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [groups, setGroups] = useState<GroupSummary[]>([]);
-  const [tiles, setTiles] = useState<
-    Record<string, { items: MediaItem[]; sticker: Sticker }>
-  >({});
+  const [data, setData] = useState<HomeData | null>(cache);
   const [nameDraft, setNameDraft] = useState('');
   const [saving, setSaving] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cache);
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const refresh = useCallback(async (u: User) => {
+    const fresh = await fetchHomeData(u).catch(() => null);
+    if (fresh) {
+      cache = fresh;
+      setData(fresh);
+    }
+  }, []);
+
+  // initial load: paint the cache instantly, revalidate quietly
   useEffect(() => {
-    supabase.auth.getUser().then(async ({ data }) => {
-      setUser(data.user);
-      if (data.user) {
-        const [profile, groups] = await Promise.all([
-          getProfile(data.user.id),
-          listMyGroups().catch(() => []),
-        ]);
-        setProfile(profile);
-        setGroups(groups);
-
-        if (groups.length > 0) {
-          const ids = groups.map((g) => g.id);
-
-          // latest media across all groups (covers, freshness, poster info)
-          const { data: mediaRows } = await supabase
-            .from('media')
-            .select('id, group_id, owner_id, path, poster_path, kind, width, height, created_at')
-            .in('group_id', ids)
-            .order('created_at', { ascending: false })
-            .limit(500);
-
-          // reactions per group (for COOKED + most-used emoji chips)
-          const { data: reactionRows } = await supabase
-            .from('reactions')
-            .select('emoji, media!inner(group_id)')
-            .in('media.group_id', ids);
-
-          // per-group aggregates from the media rows
-          type Agg = {
-            items: MediaItem[];
-            latest: string | null;
-            owners: Set<string>;
-            emojiCounts: Map<string, number>;
-          };
-          const agg: Record<string, Agg> = {};
-          for (const row of mediaRows ?? []) {
-            const a = (agg[row.group_id] ??= {
-              items: [],
-              latest: null,
-              owners: new Set(),
-              emojiCounts: new Map(),
-            });
-            if (a.items.length < 6) {
-              a.items.push({
-                id: row.id,
-                groupId: row.group_id,
-                ownerId: row.owner_id,
-                path: row.path,
-                posterPath: row.poster_path,
-                mimeType: '',
-                kind: row.kind,
-                sizeBytes: null,
-                width: row.width,
-                height: row.height,
-                originalName: null,
-                createdAt: row.created_at,
-              });
-            }
-            if (!a.latest) a.latest = row.created_at;
-            a.owners.add(row.owner_id);
-          }
-          for (const r of reactionRows ?? []) {
-            const groupId = (r.media as unknown as { group_id: string } | null)?.group_id;
-            const a = groupId ? agg[groupId] : undefined;
-            if (a) a.emojiCounts.set(r.emoji, (a.emojiCounts.get(r.emoji) ?? 0) + 1);
-          }
-
-          // who dumped last (per group) for poster chips
-          const posterIds = Object.values(agg)
-            .map((a) => a.items[0]?.ownerId)
-            .filter((id): id is string => Boolean(id));
-          const { data: profileRows } = await supabase
-            .from('profiles')
-            .select('id, display_name, avatar_path')
-            .in('id', posterIds.length > 0 ? posterIds : ['00000000-0000-0000-0000-000000000000']);
-          const profilesById = new Map(
-            (profileRows ?? []).map((p) => [p.id, { name: p.display_name as string, avatar: (p.avatar_path as string | null) ?? null }]),
-          );
-
-          // pick one sticker per group — weighted random, computed once per load
-          const nextTiles: Record<string, { items: MediaItem[]; sticker: Sticker }> = {};
-          let seed = Math.floor(Math.random() * 97);
-          for (const g of groups) {
-            const a = agg[g.id];
-            const items = a?.items ?? [];
-            const latest = a?.latest ?? null;
-            const fresh = latest ? Date.now() - new Date(latest).getTime() < 15 * 60 * 1000 : false;
-            const certified =
-              (a?.owners.size ?? 0) >= g.membersCount && g.mediaCount > 0 && g.membersCount > 1;
-            const cooked =
-              ((a?.emojiCounts.get('🖕') ?? 0) + (a?.emojiCounts.get('🤡') ?? 0)) >= 5;
-
-            const seenKey = `dump:seen:${g.id}`;
-            const seenAt = localStorage.getItem(seenKey);
-            const unseen = seenAt
-              ? items.filter((m) => new Date(m.createdAt).getTime() > new Date(seenAt).getTime()).length
-              : 0;
-
-            const options: Sticker[] = [];
-            if (certified) {
-              options.push({ kind: 'label', text: 'CERTIFIED 🤙' });
-              options.push({ kind: 'label', text: 'CERTIFIED 🤙' }); // weighted
-            }
-            if (fresh) {
-              options.push({ kind: 'label', text: 'FRESH DROP' });
-              options.push({ kind: 'label', text: 'FRESH DROP' });
-            }
-            if (cooked) options.push({ kind: 'label', text: 'COOKED 💀' });
-            if (unseen > 0) options.push({ kind: 'label', text: `${unseen} UNSEEN 👀` });
-
-            const topEmoji = [...(a?.emojiCounts.entries() ?? [])].sort((x, y) => y[1] - x[1])[0];
-            if (topEmoji && topEmoji[1] >= 3) {
-              options.push({ kind: 'emoji', emoji: topEmoji[0], count: topEmoji[1] });
-            }
-
-            const posterId = items[0]?.ownerId;
-            const poster = posterId ? profilesById.get(posterId) : undefined;
-            if (poster && !fresh) {
-              options.push({
-                kind: 'poster',
-                name: poster.name,
-                avatar: avatarUrl(poster.avatar),
-                emoji: POSTER_EMOJIS[seed % POSTER_EMOJIS.length] ?? '🤙',
-              });
-            }
-
-            seed = (seed * 31 + 17) % 997;
-            const sticker: Sticker =
-              options.length === 0 || Math.random() < 0.25
-                ? { kind: 'none' }
-                : (options[Math.floor(Math.random() * options.length)] ?? { kind: 'none' });
-
-            nextTiles[g.id] = { items, sticker };
-          }
-          setTiles(nextTiles);
-        }
+    supabase.auth.getUser().then(async ({ data: { user: u } }) => {
+      setUser(u);
+      if (!u) {
+        setLoading(false);
+        return;
       }
+      await refresh(u);
       setLoading(false);
     });
-  }, []);
+  }, [refresh]);
+
+  // live refresh: new dumps / reactions anywhere in your groups update the shelf
+  const groupIds = data?.groups.map((g) => g.id) ?? [];
+  const groupKey = groupIds.join(',');
+  useEffect(() => {
+    if (!user || groupIds.length === 0) return;
+
+    const scheduleRefresh = () => {
+      if (refreshTimer.current) clearTimeout(refreshTimer.current);
+      refreshTimer.current = setTimeout(() => refresh(user), 1000);
+    };
+
+    const channel = supabase.channel(`home:${user.id}`);
+    for (const id of groupIds) {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'media', filter: `group_id=eq.${id}` },
+        scheduleRefresh,
+      );
+    }
+    channel.on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'reactions' },
+      scheduleRefresh,
+    );
+    channel.subscribe();
+
+    return () => {
+      if (refreshTimer.current) clearTimeout(refreshTimer.current);
+      void supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, groupKey, refresh]);
+
+  const profile = data?.profile ?? null;
+  const groups = data?.groups ?? [];
+  const tiles = data?.tiles ?? {};
 
   async function saveName() {
     if (!user || !nameDraft.trim()) return;
@@ -221,7 +297,10 @@ export function Home() {
       .update({ display_name: nameDraft.trim().slice(0, 30) })
       .eq('id', user.id);
     setSaving(false);
-    if (!error) setProfile((p) => (p ? { ...p, displayName: nameDraft.trim().slice(0, 30) } : p));
+    if (!error && user) {
+      cache = null; // next paint refetches
+      await refresh(user);
+    }
   }
 
   const guest = isGuest(user);
@@ -297,15 +376,13 @@ export function Home() {
 
         <div className="grid grid-cols-2 gap-3 pb-4">
           {groups.map((g, i) => {
-            const tile = tiles[g.id];
-            const items = tile?.items ?? [];
-            const sticker = tile?.sticker ?? { kind: 'none' as const };
+            const items = tiles[g.id]?.items ?? [];
+            const sticker = tiles[g.id]?.sticker ?? { kind: 'none' as const };
             return (
               <button
                 key={g.id}
                 onClick={() => navigate(`/g/${g.id}`)}
                 className="relative aspect-square overflow-hidden rounded-card border border-line bg-card text-left transition active:scale-[0.97]"
-                style={{ animationDelay: `${i * 40}ms` }}
               >
                 <StickerBadge sticker={sticker} seed={i + 3} />
                 {items.length > 0 ? (
@@ -316,14 +393,14 @@ export function Home() {
                     <div className="flex size-full gap-0.5">
                       <div className="flex h-full w-1/2 flex-col gap-0.5">
                         {items
-                          .filter((_, i) => i % 2 === 0)
+                          .filter((_, j) => j % 2 === 0)
                           .map((item) => (
                             <CoverImage key={item.id} item={item} />
                           ))}
                       </div>
                       <div className="flex h-full w-1/2 flex-col gap-0.5">
                         {items
-                          .filter((_, i) => i % 2 === 1)
+                          .filter((_, j) => j % 2 === 1)
                           .map((item) => (
                             <CoverImage key={item.id} item={item} />
                           ))}
