@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Download, X } from 'lucide-react';
-import { ScribbleUnderline } from '../components/Scribbles';
+import { ScribbleArrow, ScribbleUnderline } from '../components/Scribbles';
 
 /**
  * The sample dump — a fully hardcoded, static group that ships with the
@@ -187,15 +187,36 @@ export function DemoGroup() {
         <span className="text-xs text-muted">5 people · 10 dumps · last week</span>
       </div>
 
-      <main className="columns-2 gap-2 px-2 pb-28 pt-3 [&>*]:mb-2 [&>*]:break-inside-avoid">
+      <main className="columns-2 gap-2 px-2 pb-28 pt-10 [&>*]:mb-2 [&>*]:break-inside-avoid">
         {photos.map((p, i) => {
           const counts = countReactions(p, myReactions);
           return (
-            <button
-              key={p.file}
-              onClick={() => setOpenIdx(i)}
-              className="no-select relative block w-full overflow-hidden rounded-xl bg-surface text-left transition active:scale-[0.98]"
-            >
+            <div key={p.file} className="relative">
+              {/* scribble coaching on the first two tiles */}
+              {hintOpen && i === 0 && (
+                <>
+                  <span className="absolute -top-8 left-10 z-10 text-[0.65rem] font-black text-magenta">
+                    tap to open
+                  </span>
+                  <ScribbleArrow
+                    className="absolute -top-8 left-1 z-10 size-9 -rotate-[35deg] text-magenta"
+                  />
+                </>
+              )}
+              {hintOpen && i === 1 && (
+                <>
+                  <span className="absolute -bottom-7 right-8 z-10 text-[0.65rem] font-black text-magenta">
+                    tap a reaction
+                  </span>
+                  <ScribbleArrow
+                    className="absolute -bottom-2 right-2 z-10 size-8 rotate-[145deg] text-magenta"
+                  />
+                </>
+              )}
+              <button
+                onClick={() => setOpenIdx(i)}
+                className="no-select relative block w-full overflow-hidden rounded-xl bg-surface text-left transition active:scale-[0.98]"
+              >
               <img
                 src={`/demo/${p.file}`}
                 alt={p.caption ?? 'sample dump'}
@@ -224,6 +245,7 @@ export function DemoGroup() {
                 </span>
               )}
             </button>
+            </div>
           );
         })}
       </main>
@@ -231,6 +253,14 @@ export function DemoGroup() {
       {/* static viewer */}
       {open && openIdx !== null && (
         <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-black/95">
+          {hintOpen && (
+            <div className="absolute right-5 top-16 z-20 flex flex-col items-end gap-0.5">
+              <span className="text-[0.65rem] font-black text-magenta">
+                full-res, zero compression
+              </span>
+              <ScribbleArrow className="size-8 -rotate-[100deg] text-magenta" />
+            </div>
+          )}
           <header className="safe-top relative z-10 flex items-center justify-between px-4 py-3">
             <button
               onClick={() => setOpenIdx(null)}
@@ -361,32 +391,36 @@ export function DemoTile() {
       )}
       <Link
         to="/demo"
-        className="no-select relative block overflow-hidden rounded-card border border-dashed border-line bg-card/50 p-4 transition active:scale-[0.98]"
+        className="no-select relative block aspect-square overflow-hidden rounded-card border border-line bg-surface transition active:scale-[0.97]"
       >
+        <div className="flex size-full gap-0.5">
+          <div className="flex h-full w-1/2 flex-col gap-0.5">
+            <img src="/demo/1.jpg" alt="" loading="lazy" className="min-h-0 w-full flex-1 object-cover" />
+            <img src="/demo/3.jpeg" alt="" loading="lazy" className="min-h-0 w-full flex-1 object-cover" />
+          </div>
+          <div className="flex h-full w-1/2 flex-col gap-0.5">
+            <img src="/demo/2.jpeg" alt="" loading="lazy" className="min-h-0 w-full flex-1 object-cover" />
+            <img src="/demo/4.jpeg" alt="" loading="lazy" className="min-h-0 w-full flex-1 object-cover" />
+          </div>
+        </div>
         <button
           onClick={(e) => {
             e.preventDefault();
             setConfirming((v) => !v);
           }}
           aria-label="Remove sample"
-          className="absolute right-2 top-2 z-10 grid size-7 place-items-center rounded-full text-muted transition active:scale-90"
+          className="absolute right-2 top-2 z-10 grid size-7 place-items-center rounded-full bg-black/50 text-white/80 backdrop-blur-sm transition active:scale-90"
         >
           <X size={14} strokeWidth={2.5} />
         </button>
-        <p className="text-sm font-black text-paper/90">👀 see a sample dump</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
-          What your group looks like after the hangout. Tap to look around.
-        </p>
-        <div className="mt-3 flex -space-x-2">
-          {MEMBERS.slice(0, 4).map((m) => (
-            <img
-              key={m.seed}
-              src={avatar(m.seed)}
-              alt=""
-              loading="lazy"
-              className="size-6 rounded-full border-2 border-ink bg-card object-cover"
-            />
-          ))}
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2.5 pb-2 pt-6">
+          <p className="flex items-center gap-1.5 truncate text-[0.8rem] font-black">
+            goa trip 🌴
+            <span className="rounded-full border border-line px-1.5 py-0.5 text-[0.55rem] font-black uppercase tracking-widest text-white/60">
+              sample
+            </span>
+          </p>
+          <p className="text-[0.62rem] text-white/60">10 dumps · 5 people · tap to look around</p>
         </div>
       </Link>
     </div>

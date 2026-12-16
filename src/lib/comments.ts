@@ -7,12 +7,13 @@ export type Comment = {
   body: string;
   createdAt: string;
   name: string | null;
+  avatarPath: string | null;
 };
 
 export async function listComments(mediaId: string): Promise<Comment[]> {
   const { data, error } = await supabase
     .from('comments')
-    .select('id, media_id, user_id, body, created_at, profiles(display_name)')
+    .select('id, media_id, user_id, body, created_at, profiles(display_name, avatar_path)')
     .eq('media_id', mediaId)
     .order('created_at', { ascending: true });
   if (error) throw error;
@@ -23,7 +24,7 @@ export async function listComments(mediaId: string): Promise<Comment[]> {
     user_id: string;
     body: string;
     created_at: string;
-    profiles: { display_name: string } | null;
+    profiles: { display_name: string; avatar_path: string | null } | null;
   };
 
   return ((data ?? []) as unknown as Row[]).map((row) => ({
@@ -33,6 +34,7 @@ export async function listComments(mediaId: string): Promise<Comment[]> {
     body: row.body,
     createdAt: row.created_at,
     name: row.profiles?.display_name ?? null,
+    avatarPath: row.profiles?.avatar_path ?? null,
   }));
 }
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { GroupRole } from '../lib/groups';
 import { inviteUrl, listMembers, type GroupDetail, type MemberInfo } from '../lib/groups';
-import { avatarUrl, updateDisplayName } from '../lib/profile';
+import { avatarFor, updateDisplayName } from '../lib/profile';
 import { GroupSettings } from '../components/GroupSettings';
 import {
   listMedia,
@@ -668,22 +668,18 @@ export function GroupGallery({
                               className="row-in flex items-center gap-3 px-5 py-2"
                               style={{ animationDelay: `${Math.min(i * 40, 400)}ms` }}
                             >
-                              {avatarUrl(m.avatarPath) ? (
+                              {m.role === 'owner' ? (
                                 <img
-                                  src={avatarUrl(m.avatarPath)!}
+                                  src={avatarFor(m.avatarPath, m.userId)}
                                   alt=""
-                                  className={`size-11 shrink-0 rounded-full object-cover ring-2 ${
-                                    m.role === 'owner' ? 'ring-magenta' : 'ring-line'
-                                  }`}
+                                  className={`size-11 shrink-0 rounded-full object-cover ring-2 ring-magenta`}
                                 />
                               ) : (
-                                <span
-                                  className={`grid size-11 shrink-0 place-items-center rounded-full text-sm font-black text-muted ring-2 ${
-                                    m.role === 'owner' ? 'ring-magenta' : 'ring-line'
-                                  }`}
-                                >
-                                  {m.name.charAt(0).toUpperCase()}
-                                </span>
+                                <img
+                                  src={avatarFor(m.avatarPath, m.userId)}
+                                  alt=""
+                                  className="size-11 shrink-0 rounded-full object-cover ring-2 ring-line"
+                                />
                               )}
                               <p className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-black">
                                 {m.role === 'owner' && (
@@ -933,17 +929,11 @@ function GridCell({
         {/* uploader attribution — just the face, the grid stays clean */}
         {owner && (
           <span className="pointer-events-none absolute left-1.5 top-1.5">
-            {avatarUrl(owner.avatar) ? (
-              <img
-                src={avatarUrl(owner.avatar) ?? undefined}
-                alt=""
-                className="size-6 rounded-full object-cover ring-2 ring-black/50"
-              />
-            ) : (
-              <span className="grid size-6 place-items-center rounded-full bg-magenta text-[0.6rem] font-black text-white ring-2 ring-black/50">
-                {owner.name.charAt(0).toUpperCase()}
-              </span>
-            )}
+            <img
+              src={avatarFor(owner.avatar, item.ownerId)}
+              alt=""
+              className="size-6 rounded-full object-cover ring-2 ring-black/50"
+            />
           </span>
         )}
         {item.kind === 'video' && (
@@ -1088,7 +1078,7 @@ function Viewer({
           if (row.user_id === userId) return; // already shown optimistically
           setComments((p) =>
             p
-              ? [...p, { id: row.id as string, mediaId: item.id, userId: row.user_id as string, body: row.body as string, createdAt: row.created_at as string, name: null }]
+              ? [...p, { id: row.id as string, mediaId: item.id, userId: row.user_id as string, body: row.body as string, createdAt: row.created_at as string, name: null, avatarPath: null }]
               : p,
           );
           fetchDisplayNames([row.user_id as string]).then((names) =>
@@ -1200,7 +1190,7 @@ function Viewer({
     setDraft('');
     setComments((p) => [
       ...(p ?? []),
-      { id: `optimistic-${crypto.randomUUID()}`, mediaId: item.id, userId, body, createdAt: new Date().toISOString(), name: 'you' },
+      { id: `optimistic-${crypto.randomUUID()}`, mediaId: item.id, userId, body, createdAt: new Date().toISOString(), name: 'you', avatarPath: null },
     ]);
     try {
       await addComment(item.id, body);
@@ -1508,9 +1498,12 @@ function Viewer({
               <ul className="space-y-3 pb-2">
                 {comments.map((c) => (
                   <li key={c.id} className="flex gap-2.5">
-                    <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-card text-[0.65rem] font-black text-muted">
-                      {(c.name ?? '?').charAt(0).toUpperCase()}
-                    </span>
+                    <img
+                      src={avatarFor(c.avatarPath, c.userId)}
+                      alt=""
+                      loading="lazy"
+                      className="mt-0.5 size-7 shrink-0 rounded-full object-cover ring-1 ring-white/10"
+                    />
                     <div className="min-w-0">
                       <p className="text-xs text-muted">
                         <span className="font-bold text-paper">{c.name ?? 'someone'}</span> · {timeAgo(c.createdAt)}

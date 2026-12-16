@@ -4,7 +4,7 @@ import type { User } from '@supabase/supabase-js';
 import { Button } from '../components/Button';
 import { supabase } from '../lib/supabase';
 import { listMyGroups, type GroupSummary } from '../lib/groups';
-import { avatarUrl, getProfile, type Profile } from '../lib/profile';
+import { avatarFor, getProfile, type Profile } from '../lib/profile';
 import { thumbUrl, posterUrl, type MediaItem } from '../lib/media';
 import { isGuest } from '../lib/session';
 import { Play } from 'lucide-react';
@@ -17,7 +17,7 @@ import { InstallBanner } from '../components/InstallBanner';
 
 type Sticker =
   | { kind: 'label'; text: string }
-  | { kind: 'poster'; name: string; avatar: string | null; emoji: string }
+  | { kind: 'poster'; name: string; avatar: string; emoji: string }
   | { kind: 'emoji'; emoji: string; count: number }
   | { kind: 'none' };
 
@@ -59,13 +59,7 @@ function StickerBadge({ sticker, seed }: { sticker: Sticker; seed: number }) {
       )}
       {sticker.kind === 'poster' && (
         <>
-          {sticker.avatar ? (
-            <img src={sticker.avatar} alt="" className="size-3.5 shrink-0 rounded-full object-cover" />
-          ) : (
-            <span className="grid size-3.5 shrink-0 place-items-center rounded-full bg-magenta text-[0.45rem] text-white">
-              {sticker.name.charAt(0).toUpperCase()}
-            </span>
-          )}
+          <img src={sticker.avatar} alt="" className="size-3.5 shrink-0 rounded-full object-cover" />
           <span className="truncate">{sticker.name.split(' ')[0]}</span>
           <span>{sticker.emoji}</span>
         </>
@@ -217,7 +211,7 @@ async function fetchHomeData(user: User): Promise<HomeData> {
         options.push({
           kind: 'poster',
           name: poster.name,
-          avatar: avatarUrl(poster.avatar),
+          avatar: avatarFor(poster.avatar, posterId ?? 'shaka'),
           emoji: POSTER_EMOJIS[seed % POSTER_EMOJIS.length] ?? '🤙',
         });
       }
@@ -376,17 +370,11 @@ export function Home() {
           aria-label="Your profile"
           className="no-select transition active:scale-95"
         >
-          {avatarUrl(profile?.avatarPath ?? null) ? (
-            <img
-              src={avatarUrl(profile?.avatarPath ?? null) ?? ''}
-              alt=""
-              className="size-9 rounded-full border border-line object-cover"
-            />
-          ) : (
-            <span className="grid size-9 place-items-center rounded-full bg-magenta text-sm font-black text-white">
-              {(profile?.displayName || '?').charAt(0).toUpperCase()}
-            </span>
-          )}
+          <img
+            src={avatarFor(profile?.avatarPath, user?.id ?? 'shaka')}
+            alt=""
+            className="size-9 rounded-full border border-line object-cover"
+          />
         </button>
       </header>
 

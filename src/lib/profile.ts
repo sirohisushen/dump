@@ -8,7 +8,65 @@ export type Profile = {
 };
 
 export function avatarUrl(path: string | null): string | null {
-  return path ? `${SUPABASE_URL}/storage/v1/object/public/avatars/${path}` : null;
+  if (!path) return null;
+  // dicebear spec stored in avatar_path ('dicebear:<style>/<seed>')
+  if (path.startsWith('dicebear:')) {
+    const spec = path.slice('dicebear:'.length);
+    const slash = spec.indexOf('/');
+    const style = slash === -1 ? spec : spec.slice(0, slash);
+    const seed = slash === -1 ? 'shaka' : spec.slice(slash + 1);
+    return dicebearUrl(style, seed);
+  }
+  return `${SUPABASE_URL}/storage/v1/object/public/avatars/${path}`;
+}
+
+// ---------- dicebear avatars (the default face) ----------
+
+export const DICEBEAR_STYLES = [
+  { key: 'adventurer', label: 'adventurer' },
+  { key: 'big-smile', label: 'smile' },
+  { key: 'lorelei', label: 'lorelei' },
+  { key: 'micah', label: 'micah' },
+  { key: 'open-peeps', label: 'peeps' },
+  { key: 'fun-emoji', label: 'emoji' },
+  { key: 'notionists', label: 'notion' },
+  { key: 'avataaars', label: 'classic' },
+] as const;
+
+export function dicebearUrl(style: string, seed: string): string {
+  return `https://api.dicebear.com/9.x/${style}/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
+}
+
+/**
+ * The avatar URL for anyone: an uploaded photo wins, then a stored
+ * dicebear spec, then a stable dicebear generated from the user's id —
+ * so EVERYONE has a face by default, everywhere.
+ */
+export function avatarFor(avatarPath: string | null | undefined, seed: string): string {
+  if (avatarPath) {
+    const url = avatarUrl(avatarPath);
+    if (url) return url;
+  }
+  return dicebearUrl('adventurer', seed);
+}
+
+export function randomAvatarSeed(): string {
+  return crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+}
+
+/** Save a customized dicebear as the profile avatar. */
+export async function setAvatarSpec(
+  userId: string,
+  style: string,
+  seed: string,
+): Promise<string> {
+  const path = `dicebear:${style}/${seed}`;
+  const { error } = await supabase
+    .from('profiles')
+    .update({ avatar_path: path })
+    .eq('id', userId);
+  if (error) throw error;
+  return path;
 }
 
 export async function getProfile(userId: string): Promise<Profile | null> {

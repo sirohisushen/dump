@@ -1,14 +1,12 @@
 DUMP — THINGS TO CHANGE LATER
 (backlog from user review, newest context first)
 
-[1] COMMENTS: NO PFP
-    Comment rows in the viewer sheet show only an initial letter bubble.
-    Should show the commenter's real profile picture (with initial
-    fallback), like every other avatar in the app.
-    Files: GroupGallery.tsx (Viewer -> comments list), lib: profiles
-    avatar_path needs to be joined/fetched alongside display names.
+[DONE x] COMMENTS PFP: comment rows now show avatarFor() images
+         (uploaded photo -> dicebear spec -> dicebear seeded by user id).
+[DONE x] ONBOARDING: 4-beat scribble overlay on first Home visit, incl.
+         "pick your face" dicebear shuffle step (saves on finish).
 
-[2] MEMBERS + PRESENCE CLUSTERING
+[1] MEMBERS + PRESENCE CLUSTERING
     a) The top-left presence cluster only shows up to 4 peers with
        initials — it should show ALL members with their real pfps
        (stacked avatars), with the owner visually first/distinguishable.
@@ -19,7 +17,7 @@ DUMP — THINGS TO CHANGE LATER
     Files: GroupGallery.tsx (presence row + new bottom cluster),
     lib/groups.ts listMembers (already fetches avatar_path).
 
-[3] ONBOARDING
+[3] ONBOARDING (original notes — done, kept for reference)
     Very short + lean first-run coach: 3 quick beats max, skippable,
     shows once per install (localStorage):
       1. Create a dump -> share the link
