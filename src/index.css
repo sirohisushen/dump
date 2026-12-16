@@ -52,3 +52,51 @@ body {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+
+/* ---- celebration confetti: CSS transforms only, GPU-composited ---- */
+@keyframes dump-confetti {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--dx), 85vh, 0) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+.confetti-particle {
+  position: absolute;
+  top: -12px;
+  will-change: transform, opacity;
+  animation: dump-confetti cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+}
+
+/* ---- toast ---- */
+@keyframes dump-toast-in {
+  from {
+    transform: translate3d(0, -16px, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+.toast-in {
+  animation: dump-toast-in 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+/* ---- context menu pop ---- */
+@keyframes dump-menu-pop {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.menu-pop {
+  animation: dump-menu-pop 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}

@@ -1,19 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { GroupDetail, GroupRole } from '../lib/groups';
+import { inviteUrl } from '../lib/groups';
 import {
   listMedia,
   mediaUrl,
   posterUrl,
   thumbUrl,
   uploadFiles,
+  downloadMedia,
   type MediaItem,
   type UploadProgress,
 } from '../lib/media';
-import { inviteUrl } from '../lib/groups';
+import {
+  fetchDisplayNames,
+  listReactions,
+  toggleReaction,
+  REACTION_EMOJIS,
+  type ReactionRow,
+} from '../lib/reactions';
 import { supabase } from '../lib/supabase';
+import { CelebrationToast, Confetti, randomCelebration } from '../components/Confetti';
+import { PhotoMenu } from '../components/PhotoMenu';
 
-/** The group itself: media grid, uploads, viewer. */
+type Peer = { name: string; leftAt: number | null };
+
+const PRESENCE_LINGER_MS = 3 * 60 * 1000; // stay "here" for 3 min after leaving — feels more fun
+const NEW_BADGE_LIMIT = 100;
+
+/** The group itself: media grid, uploads, viewer, reactions, presence. */
 export function GroupGallery({
   group,
   role,
@@ -27,23 +42,64 @@ export function GroupGallery({
 }) {
   const navigate = useNavigate();
   const [items, setItems] = useState<MediaItem[] | null>(null);
+  const [reactions, setReactions] = useState<ReactionRow[]>([]);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [viewerItem, setViewerItem] = useState<MediaItem | null>(null);
+  const [menu, setMenu] = useState<
+    { item: MediaItem; rect: { top: number; left: number; width: number; height: number } } | null
+  >(null);
+  const [peers, setPeers] = useState<Record<string, Peer>>({});
+  const [myName, setMyName] = useState('');
+  const [newIds, setNewIds] = useState<Set<string>>(new Set());
+  const [celebration, setCelebration] = useState<{ id: number; text: string } | null>(null);
+  const [burst, setBurst] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
+  const firstNewRef = useRef<HTMLDivElement>(null);
 
   const canUpload = role === 'owner' || role === 'member';
+
+  // ---------- data ----------
 
   useEffect(() => {
     listMedia(group.id)
       .then(setItems)
       .catch(() => setItems([]));
-  }, [group.id]);
+    listReactions(group.id)
+      .then(setReactions)
+      .catch(() => {});
+    fetchDisplayNames([userId]).then((names) => setMyName(names[userId] ?? ''));
+  }, [group.id, userId]);
 
-  // Realtime: new/removed media appears without refresh
+  // "new since last visit" — computed once from localStorage, then marked seen
   useEffect(() => {
+    if (!items) return;
+    const key = `dump:seen:${group.id}`;
+    const lastSeen = localStorage.getItem(key);
+    if (lastSeen) {
+      const last = new Date(lastSeen).getTime();
+      const fresh = items
+        .filter((m) => new Date(m.createdAt).getTime() > last)
+        .slice(0, NEW_BADGE_LIMIT)
+        .map((m) => m.id);
+      setNewIds(new Set(fresh));
+    }
+    localStorage.setItem(key, new Date().toISOString());
+  }, [items, group.id]);
+
+  // ---------- realtime ----------
+  // refs keep this effect from re-subscribing the channel on every render
+  const itemsRef = useRef<MediaItem[] | null>(null);
+  itemsRef.current = items;
+  const myNameRef = useRef('');
+  myNameRef.current = myName;
+
+  useEffect(() => {
+    const myId = userId;
+    const pendingRemote = { count: 0, ownerIds: new Set<string>(), timer: 0 as unknown as ReturnType<typeof setTimeout> };
+
     const channel = supabase
-      .channel(`media:${group.id}`)
+      .channel(`group:${group.id}`, { config: { presence: { key: myId } } })
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'media', filter: `group_id=eq.${group.id}` },
@@ -51,22 +107,29 @@ export function GroupGallery({
           const row = payload.new as Record<string, unknown>;
           setItems((prev) => {
             if (!prev || prev.some((m) => m.id === row.id)) return prev;
-            const item: MediaItem = {
-              id: row.id as string,
-              groupId: row.group_id as string,
-              ownerId: row.owner_id as string,
-              path: row.path as string,
-              posterPath: (row.poster_path as string | null) ?? null,
-              mimeType: row.mime_type as string,
-              kind: row.kind as MediaItem['kind'],
-              sizeBytes: (row.size_bytes as number | null) ?? null,
-              width: (row.width as number | null) ?? null,
-              height: (row.height as number | null) ?? null,
-              originalName: (row.original_name as string | null) ?? null,
-              createdAt: row.created_at as string,
-            };
-            return [item, ...prev];
+            return [rowToMediaItem(row), ...prev];
           });
+
+          // own uploads: celebrate on completion instead (see handleFiles)
+          if (row.owner_id === myId) return;
+          pendingRemote.count += 1;
+          pendingRemote.ownerIds.add(row.owner_id as string);
+          clearTimeout(pendingRemote.timer);
+          pendingRemote.timer = setTimeout(async () => {
+            const names = await fetchDisplayNames([...pendingRemote.ownerIds]);
+            const who = [...pendingRemote.ownerIds]
+              .map((id) => names[id])
+              .filter(Boolean)
+              .slice(0, 2)
+              .join(' & ');
+            setCelebration({
+              id: Date.now(),
+              text: who ? `${who}: ${pendingRemote.count} ${randomCelebration()}` : randomCelebration(),
+            });
+            setBurst((b) => b + 1);
+            pendingRemote.count = 0;
+            pendingRemote.ownerIds.clear();
+          }, 1500);
         },
       )
       .on(
@@ -78,11 +141,93 @@ export function GroupGallery({
           setItems((prev) => prev?.filter((m) => m.id !== id) ?? null);
         },
       )
-      .subscribe();
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'reactions' },
+        (payload) => {
+          const row = payload.new as Record<string, unknown>;
+          if (!itemsRef.current?.some((m) => m.id === row.media_id)) return;
+          setReactions((prev) =>
+            prev.some((r) => r.id === row.id)
+              ? prev
+              : [...prev, rowToReaction(row, null)],
+          );
+          fetchDisplayNames([row.user_id as string]).then((names) =>
+            setReactions((prev) =>
+              prev.map((r) =>
+                r.id === row.id ? { ...r, name: names[row.user_id as string] ?? null } : r,
+              ),
+            ),
+          );
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'reactions' },
+        (payload) => {
+          const id = (payload.old as { id?: string }).id;
+          if (!id) return;
+          setReactions((prev) => prev.filter((r) => r.id !== id));
+        },
+      )
+      // presence pulse — with a lingering grace period after someone leaves
+      .on('presence', { event: 'sync' }, () => {
+        const state = channel.presenceState<Record<string, string>>();
+        setPeers((prev) => {
+          const next: Record<string, Peer> = {};
+          for (const [id, metas] of Object.entries(state)) {
+            if (id === myId) continue;
+            const name = metas[0]?.name ?? 'someone';
+            next[id] = { name, leftAt: null };
+          }
+          // keep departed peers visible for the linger window
+          for (const [id, peer] of Object.entries(prev)) {
+            if (!(id in next)) {
+              next[id] = { ...peer, leftAt: peer.leftAt ?? Date.now() };
+            }
+          }
+          return next;
+        });
+      })
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          const name = myNameRef.current || 'someone';
+          await channel.track({ name });
+        }
+      });
+
     return () => {
+      clearTimeout(pendingRemote.timer);
       void supabase.removeChannel(channel);
     };
-  }, [group.id]);
+  }, [group.id, userId]);
+
+  // prune lingered peers + toast
+  useEffect(() => {
+    const t = setInterval(() => {
+      setPeers((prev) => {
+        const next: typeof prev = {};
+        let changed = false;
+        for (const [id, peer] of Object.entries(prev)) {
+          if (peer.leftAt && Date.now() - peer.leftAt > PRESENCE_LINGER_MS) {
+            changed = true;
+          } else {
+            next[id] = peer;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 15_000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (!celebration) return;
+    const t = setTimeout(() => setCelebration(null), 3000);
+    return () => clearTimeout(t);
+  }, [celebration]);
+
+  // ---------- actions ----------
 
   const handleFiles = useCallback(
     async (files: FileList | null) => {
@@ -90,6 +235,8 @@ export function GroupGallery({
       setUploadError(null);
       try {
         await uploadFiles(group.id, Array.from(files), setProgress);
+        setBurst((b) => b + 1);
+        setCelebration({ id: Date.now(), text: `you dumped ${files.length} ${randomCelebration()}` });
       } catch (e) {
         setUploadError(e instanceof Error ? e.message : 'Upload failed');
       } finally {
@@ -98,6 +245,37 @@ export function GroupGallery({
       }
     },
     [group.id],
+  );
+
+  const myReactionsFor = useCallback(
+    (mediaId: string) =>
+      new Set(
+        reactions.filter((r) => r.mediaId === mediaId && r.userId === userId).map((r) => r.emoji),
+      ),
+    [reactions, userId],
+  );
+
+  const react = useCallback(
+    async (mediaId: string, emoji: string) => {
+      // optimistic toggle; realtime reconciles
+      setReactions((prev) => {
+        const existing = prev.find(
+          (r) => r.mediaId === mediaId && r.userId === userId && r.emoji === emoji,
+        );
+        if (existing) return prev.filter((r) => r.id !== existing.id);
+        return [
+          ...prev,
+          { id: `optimistic-${crypto.randomUUID()}`, mediaId, userId, emoji, name: myName || null },
+        ];
+      });
+      try {
+        await toggleReaction(mediaId, emoji, userId);
+      } catch {
+        // revert on failure via refresh
+        listReactions(group.id).then(setReactions).catch(() => {});
+      }
+    },
+    [userId, myName, group.id],
   );
 
   async function shareInvite() {
@@ -113,7 +291,19 @@ export function GroupGallery({
     await navigator.clipboard.writeText(url);
   }
 
+  const reactionCounts = new Map<string, Map<string, number>>();
+  for (const r of reactions) {
+    let byEmoji = reactionCounts.get(r.mediaId);
+    if (!byEmoji) {
+      byEmoji = new Map();
+      reactionCounts.set(r.mediaId, byEmoji);
+    }
+    byEmoji.set(r.emoji, (byEmoji.get(r.emoji) ?? 0) + 1);
+  }
+
   const uploading = progress !== null;
+  const peerList = Object.entries(peers);
+  const hereNow = peerList.filter(([, p]) => p.leftAt === null).length;
 
   return (
     <div className="safe-top safe-bottom relative flex min-h-dvh flex-col">
@@ -124,16 +314,47 @@ export function GroupGallery({
         >
           Home
         </button>
-        <h1 className="max-w-44 truncate text-[0.95rem] font-black tracking-tight">
-          {group.name}
-        </h1>
+        <h1 className="max-w-40 truncate text-[0.95rem] font-black tracking-tight">{group.name}</h1>
         <button onClick={shareInvite} className="no-select px-1 py-1 text-sm font-bold text-magenta">
           Invite
         </button>
       </header>
 
+      {/* presence pulse */}
+      {peerList.length > 0 && (
+        <div className="flex items-center gap-2 px-4 pt-3">
+          <div className="flex -space-x-2">
+            {peerList.slice(0, 4).map(([id, peer]) => (
+              <span
+                key={id}
+                title={peer.name}
+                className={`grid size-7 place-items-center rounded-full border-2 text-[0.65rem] font-black ${
+                  peer.leftAt
+                    ? 'border-line bg-card text-muted opacity-60'
+                    : 'border-ink bg-magenta text-white'
+                }`}
+              >
+                {peer.name.charAt(0).toUpperCase()}
+              </span>
+            ))}
+          </div>
+          <span className="text-xs text-muted">
+            {hereNow > 0 ? `${hereNow} here` : 'just left'}
+          </span>
+        </div>
+      )}
+
+      {newIds.size > 0 && (
+        <button
+          onClick={() => firstNewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+          className="mx-4 mt-3 w-fit rounded-full bg-magenta-tint px-3 py-1 text-xs font-black text-magenta"
+        >
+          ↑ {newIds.size} new
+        </button>
+      )}
+
       {guest && (
-        <p className="mb-3 rounded-2xl border border-line bg-card px-4 py-2.5 text-center text-xs text-muted">
+        <p className="mx-4 mt-3 rounded-2xl border border-line bg-card px-4 py-2.5 text-center text-xs text-muted">
           You&apos;re a guest — sign up on Home to keep this group in your account.
         </p>
       )}
@@ -145,22 +366,28 @@ export function GroupGallery({
           <div className="max-w-64 rounded-card border border-dashed border-line px-6 py-8">
             <p className="font-bold">Nothing here yet</p>
             <p className="mt-1 text-sm text-muted">
-              {canUpload
-                ? 'Drop the first photo or video in.'
-                : 'The host will start dumping soon.'}
+              {canUpload ? 'Drop the first photo or video in.' : 'The host will start dumping soon.'}
             </p>
           </div>
         </main>
       ) : (
-        // Pinterest-style masonry: natural aspect ratios, edge-to-edge
-        <main className="columns-2 flex-1 gap-2 px-2 pb-28 sm:columns-3 [&>*]:mb-2 [&>*]:break-inside-avoid">
+        <main className="columns-2 flex-1 gap-2 px-2 pb-28 pt-3 sm:columns-3 [&>*]:mb-2 [&>*]:break-inside-avoid">
           {items.map((item, i) => (
-            <GridCell
-              key={item.id}
-              item={item}
-              priority={i < 12}
-              onOpen={() => setViewerItem(item)}
-            />
+            <div key={item.id} ref={i === 0 ? firstNewRef : undefined} className="relative">
+              {newIds.has(item.id) && (
+                <span className="absolute -top-1 left-2 z-[5] rounded-full bg-magenta px-1.5 py-0.5 text-[0.6rem] font-black tracking-wider text-white">
+                  NEW
+                </span>
+              )}
+              <GridCell
+                item={item}
+                priority={i < 12}
+                reactionCounts={reactionCounts.get(item.id)}
+                lifted={menu?.item.id === item.id}
+                onOpen={() => setViewerItem(item)}
+                onLongPress={(rect) => setMenu({ item, rect })}
+              />
+            </div>
           ))}
         </main>
       )}
@@ -192,7 +419,7 @@ export function GroupGallery({
             onClick={() => fileInput.current?.click()}
             disabled={uploading}
             aria-label="Add photos or videos"
-            className="no-select fixed bottom-24 right-4 grid size-14 place-items-center rounded-full bg-magenta text-3xl font-bold text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
+            className="no-select fixed bottom-24 right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-3xl font-bold text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
           >
             +
           </button>
@@ -207,59 +434,146 @@ export function GroupGallery({
         </>
       )}
 
+      {celebration && <CelebrationToast message={celebration.text} />}
+      <Confetti burstKey={burst} />
+
+      {menu && (
+        <PhotoMenu
+          item={menu.item}
+          rect={menu.rect}
+          myReactions={myReactionsFor(menu.item.id)}
+          onReact={(emoji) => react(menu.item.id, emoji)}
+          onClose={() => setMenu(null)}
+        />
+      )}
+
       {viewerItem && (
         <Viewer
           item={viewerItem}
           onClose={() => setViewerItem(null)}
           canDelete={role === 'owner' || viewerItem.ownerId === userId}
           onDeleted={() => setViewerItem(null)}
+          myReactions={myReactionsFor(viewerItem.id)}
+          reactionSummary={reactionCounts.get(viewerItem.id)}
+          onReact={(emoji) => react(viewerItem.id, emoji)}
         />
       )}
     </div>
   );
 }
 
+function rowToMediaItem(row: Record<string, unknown>): MediaItem {
+  return {
+    id: row.id as string,
+    groupId: row.group_id as string,
+    ownerId: row.owner_id as string,
+    path: row.path as string,
+    posterPath: (row.poster_path as string | null) ?? null,
+    mimeType: row.mime_type as string,
+    kind: row.kind as MediaItem['kind'],
+    sizeBytes: (row.size_bytes as number | null) ?? null,
+    width: (row.width as number | null) ?? null,
+    height: (row.height as number | null) ?? null,
+    originalName: (row.original_name as string | null) ?? null,
+    createdAt: row.created_at as string,
+  };
+}
+
+function rowToReaction(row: Record<string, unknown>, name: string | null): ReactionRow {
+  return {
+    id: row.id as string,
+    mediaId: row.media_id as string,
+    userId: row.user_id as string,
+    emoji: row.emoji as string,
+    name,
+  };
+}
+
 function GridCell({
   item,
   onOpen,
+  onLongPress,
   priority,
+  lifted,
+  reactionCounts,
 }: {
   item: MediaItem;
   onOpen: () => void;
-  /** First screenful: higher res, eager, so the top of the gallery is crisp. */
+  onLongPress: (rect: { top: number; left: number; width: number; height: number }) => void;
   priority: boolean;
+  lifted: boolean;
+  reactionCounts: Map<string, number> | undefined;
 }) {
-  // Photos: CDN thumbnail of the original. Videos: captured poster frame
-  // (grid cells are <img>, they can't play video files).
-  const src =
-    item.kind === 'video'
-      ? posterUrl(item)
-      : thumbUrl(item, priority ? 960 : 720, priority ? 85 : 80);
-  // Real aspect ratio (stored at upload) = no layout shift as images load
-  const ratio =
-    item.width && item.height ? `${item.width} / ${item.height}` : '4 / 5';
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cellRef = useRef<HTMLButtonElement>(null);
+
+  const cancelPress = () => {
+    if (pressTimer.current) {
+      clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+  };
+
+  const src = item.kind === 'video' ? posterUrl(item) : thumbUrl(item, priority ? 960 : 720, priority ? 85 : 80);
+  const ratio = item.width && item.height ? `${item.width} / ${item.height}` : '4 / 5';
+
+  const topReactions = [...(reactionCounts?.entries() ?? [])]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3);
+
   return (
-    <button
-      onClick={onOpen}
-      className="relative block w-full overflow-hidden rounded-xl bg-surface transition duration-150 active:scale-[0.98] active:opacity-90"
-      style={{ aspectRatio: ratio }}
-    >
-      {src && (
-        <FadeInImage
-          src={src}
-          alt={item.originalName ?? 'media'}
-          loading={priority ? 'eager' : 'lazy'}
-          fetchPriority={priority ? 'high' : 'auto'}
-        />
-      )}
-      {item.kind === 'video' && (
-        <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
-          <span className="grid size-10 place-items-center rounded-full bg-white/85 text-sm text-black">
-            ▶
+    <>
+      <button
+        ref={cellRef}
+        onPointerDown={(e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          cancelPress();
+          pressTimer.current = setTimeout(() => {
+            navigator.vibrate?.(10);
+            const rect = cellRef.current?.getBoundingClientRect();
+            if (rect) onLongPress({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
+          }, 380);
+        }}
+        onPointerUp={cancelPress}
+        onPointerLeave={cancelPress}
+        onPointerMove={cancelPress}
+        onContextMenu={(e) => e.preventDefault()}
+        onClick={onOpen}
+        // lifted = "picked up": sticker pop with white die-cut ring (baseuikit)
+        className={`relative block w-full overflow-hidden bg-surface transition-transform duration-200 ${
+          lifted
+            ? 'z-50 scale-110 -rotate-2 rounded-2xl shadow-[0_32px_64px_rgba(0,0,0,0.7)] ring-[3px] ring-white/90'
+            : 'rounded-xl'
+        }`}
+        style={{ aspectRatio: ratio, transitionTimingFunction: 'cubic-bezier(0.2, 0.9, 0.3, 1.2)' }}
+      >
+        {src && (
+          <FadeInImage
+            src={src}
+            alt={item.originalName ?? 'media'}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : 'auto'}
+          />
+        )}
+        {item.kind === 'video' && (
+          <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
+            <span className="grid size-10 place-items-center rounded-full bg-white/85 text-sm text-black">
+              ▶
+            </span>
           </span>
-        </span>
-      )}
-    </button>
+        )}
+        {topReactions.length > 0 && (
+          <span className="pointer-events-none absolute bottom-1.5 right-1.5 flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[0.65rem] backdrop-blur-sm">
+            {topReactions.map(([emoji, count]) => (
+              <span key={emoji}>
+                {emoji}
+                {count > 1 && <span className="ml-0.5 text-white/70">{count}</span>}
+              </span>
+            ))}
+          </span>
+        )}
+      </button>
+    </>
   );
 }
 
@@ -296,11 +610,17 @@ function Viewer({
   onClose,
   canDelete,
   onDeleted,
+  myReactions,
+  reactionSummary,
+  onReact,
 }: {
   item: MediaItem;
   onClose: () => void;
   canDelete: boolean;
   onDeleted: () => void;
+  myReactions: Set<string>;
+  reactionSummary: Map<string, number> | undefined;
+  onReact: (emoji: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -310,7 +630,6 @@ function Viewer({
     setBusy(true);
     setError(null);
     try {
-      // Row first (RLS-checked), then the underlying files.
       const { error } = await supabase.from('media').delete().eq('id', item.id);
       if (error) throw error;
       const paths = [item.path, ...(item.posterPath ? [item.posterPath] : [])];
@@ -318,27 +637,6 @@ function Viewer({
       onDeleted();
     } catch {
       setError('Could not delete.');
-      setBusy(false);
-    }
-  }
-
-  async function download() {
-    setBusy(true);
-    setError(null);
-    try {
-      // fetch to blob so the browser saves the original instead of navigating
-      const res = await fetch(mediaUrl(item));
-      if (!res.ok) throw new Error('Download failed');
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = item.originalName ?? 'dump';
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      setError('Could not download — try opening it directly.');
-    } finally {
       setBusy(false);
     }
   }
@@ -359,10 +657,7 @@ function Viewer({
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black/95">
       <header className="safe-top flex items-center justify-between px-4 py-3">
-        <button
-          onClick={onClose}
-          className="no-select px-2 py-1 text-[0.95rem] text-white/70"
-        >
+        <button onClick={onClose} className="no-select px-2 py-1 text-[0.95rem] text-white/70">
           Close
         </button>
         <div className="flex gap-2">
@@ -375,18 +670,15 @@ function Viewer({
               Delete
             </button>
           )}
-          <button
-            onClick={share}
-            className="no-select px-2 py-1 text-sm font-bold text-white"
-          >
+          <button onClick={share} className="no-select px-2 py-1 text-sm font-bold text-white">
             Share
           </button>
           <button
-            onClick={download}
+            onClick={() => downloadMedia(item).catch(() => setError('Could not download.'))}
             disabled={busy}
             className="no-select rounded-full bg-magenta px-4 py-1.5 text-sm font-bold text-white disabled:opacity-50"
           >
-            {busy ? '…' : 'Download'}
+            Download
           </button>
         </div>
       </header>
@@ -407,9 +699,27 @@ function Viewer({
           />
         )}
       </main>
-      {error && (
-        <p className="px-4 pb-4 text-center text-sm text-coral">{error}</p>
-      )}
+      <footer className="safe-bottom px-4 pb-3">
+        <div className="flex items-center justify-center gap-1 overflow-x-auto rounded-full border border-line bg-surface/80 px-2 py-2 backdrop-blur-lg">
+          {REACTION_EMOJIS.map((emoji) => {
+            const mine = myReactions.has(emoji);
+            const count = reactionSummary?.get(emoji) ?? 0;
+            return (
+              <button
+                key={emoji}
+                onClick={() => onReact(emoji)}
+                className={`flex shrink-0 items-center gap-0.5 rounded-full px-2 py-1.5 text-xl transition active:scale-90 ${
+                  mine ? 'bg-magenta-tint ring-1 ring-magenta' : ''
+                }`}
+              >
+                {emoji}
+                {count > 1 && <span className="text-[0.65rem] font-bold text-white/70">{count}</span>}
+              </button>
+            );
+          })}
+        </div>
+        {error && <p className="pt-2 text-center text-sm text-coral">{error}</p>}
+      </footer>
     </div>
   );
 }

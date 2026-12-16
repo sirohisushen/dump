@@ -74,6 +74,22 @@ export async function listMedia(groupId: string): Promise<MediaItem[]> {
   }));
 }
 
+// ---------- sharing / downloading ----------
+
+/** Saves the untouched original to the device. */
+export async function downloadMedia(item: Pick<MediaItem, 'path' | 'originalName'>): Promise<void> {
+  // fetch to blob so the browser saves the file instead of navigating to it
+  const res = await fetch(mediaUrl(item));
+  if (!res.ok) throw new Error('Download failed');
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = item.originalName ?? 'dump';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 // ---------- uploading ----------
 
 function fileKind(file: File): MediaKind {
