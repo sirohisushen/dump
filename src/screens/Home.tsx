@@ -48,9 +48,8 @@ function StickerBadge({ sticker, seed }: { sticker: Sticker; seed: number }) {  
               {sticker.name.charAt(0).toUpperCase()}
             </span>
           )}
-          <span className="truncate">
-            {sticker.name} dumped {sticker.emoji}
-          </span>
+          <span className="truncate">{sticker.name.split(' ')[0]}</span>
+          <span>{sticker.emoji}</span>
         </>
       )}
     </span>
@@ -313,17 +312,21 @@ export function Home() {
                   items.length === 1 ? (
                     <CoverImage item={items[0]!} className="absolute inset-0 size-full" />
                   ) : (
-                    /* masonry: two mini columns, images at natural aspect ratio */
+                    /* two columns that always fill the square — no gaps, no voids */
                     <div className="flex size-full gap-0.5">
-                      <div className="flex w-1/2 flex-col gap-0.5">
-                        {items.filter((_, i) => i % 2 === 0).map((item) => (
-                          <CoverImage key={item.id} item={item} />
-                        ))}
+                      <div className="flex h-full w-1/2 flex-col gap-0.5">
+                        {items
+                          .filter((_, i) => i % 2 === 0)
+                          .map((item) => (
+                            <CoverImage key={item.id} item={item} />
+                          ))}
                       </div>
-                      <div className="flex w-1/2 flex-col gap-0.5">
-                        {items.filter((_, i) => i % 2 === 1).map((item) => (
-                          <CoverImage key={item.id} item={item} />
-                        ))}
+                      <div className="flex h-full w-1/2 flex-col gap-0.5">
+                        {items
+                          .filter((_, i) => i % 2 === 1)
+                          .map((item) => (
+                            <CoverImage key={item.id} item={item} />
+                          ))}
                       </div>
                     </div>
                   )
@@ -358,20 +361,18 @@ export function Home() {
   );
 }
 
-/** One image of the tile's masonry cover, at its natural aspect ratio. */
+/** One image of the tile's collage — grows to fill its column, crop-to-fit. */
 function CoverImage({ item, className = '' }: { item: MediaItem; className?: string }) {
   const src = item.kind === 'video' ? posterUrl(item) : thumbUrl(item, 320);
-  const ratio =
-    item.width && item.height ? `${item.width} / ${item.height}` : '3 / 4';
   return (
-    <div className={`relative w-full overflow-hidden ${className}`} style={{ aspectRatio: ratio }}>
+    <div className={`relative min-h-0 w-full flex-1 overflow-hidden ${className}`}>
       {src && (
         <img
           src={src}
           alt=""
           loading="lazy"
           decoding="async"
-          className="size-full object-cover"
+          className="absolute inset-0 size-full object-cover"
         />
       )}
       {item.kind === 'video' && (
