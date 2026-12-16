@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { RoughAnnotation } from 'rough-notation/lib/model';
 import { ShakaMark } from './Logo';
 import {
   ScribbleArrow,
@@ -17,6 +18,52 @@ const KEY = 'dump:onboarded';
 export function Onboarding() {
   const [show, setShow] = useState(() => !localStorage.getItem(KEY));
   const [step, setStep] = useState(0);
+  const annoRef = useRef<RoughAnnotation | null>(null);
+
+  // Beat 1: hand-drawn circle around the REAL + button. Everything here is
+  // fail-safe: if rough-notation can't load or the element isn't there,
+  // onboarding still works — the SVG scribbles carry the visuals alone.
+  useEffect(() => {
+    if (step !== 0) {
+      try {
+        annoRef.current?.remove();
+      } catch {
+        /* noop */
+      }
+      annoRef.current = null;
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const mod = await import('rough-notation');
+        if (cancelled) return;
+        const el = document.querySelector<HTMLElement>('[data-onboard="new-dump"]');
+        if (!el) return;
+        const anno = mod.annotate(el, {
+          type: 'circle',
+          color: '#FF1E56',
+          strokeWidth: 3,
+          padding: 7,
+          iterations: 2,
+          animationDuration: 700,
+        });
+        annoRef.current = anno;
+        anno.show();
+      } catch {
+        /* annotation is decorative — never block onboarding */
+      }
+    })();
+    return () => {
+      cancelled = true;
+      try {
+        annoRef.current?.remove();
+      } catch {
+        /* noop */
+      }
+      annoRef.current = null;
+    };
+  }, [step]);
 
   if (!show) return null;
   const done = () => {
@@ -27,7 +74,7 @@ export function Onboarding() {
   const beats = [
     {
       title: 'start a dump',
-      copy: 'one group per hangout — a trip, a party, a random tuesday.',
+      copy: 'tap the big + below — one group per hangout. a trip, a party, a random tuesday.',
       visual: (
         <div className="relative grid place-items-center py-4">
           <ScribbleBurst className="absolute size-52 text-paper/70" style={{ animationDelay: '0.15s' }} />
