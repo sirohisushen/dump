@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { Button } from '../components/Button';
 import { supabase } from '../lib/supabase';
@@ -173,6 +173,11 @@ export function Profile() {
             Sign out
           </Button>
         )}
+        <p className="text-center text-[0.65rem] text-muted">
+          <Link to="/privacy" className="underline">privacy</Link>
+          {' · '}
+          <Link to="/terms" className="underline">terms</Link>
+        </p>
       </footer>
     </div>
   );

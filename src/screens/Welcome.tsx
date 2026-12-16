@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { Logo, ShakaMark } from '../components/Logo';
 
@@ -25,6 +25,11 @@ export function Welcome() {
         <Button onClick={() => navigate('/auth')}>Get started</Button>
         <p className="pt-3 text-center text-xs text-muted">
           got an invite link? open it — you&apos;re in. 🤙
+        </p>
+        <p className="pt-2 text-center text-[0.65rem] text-muted">
+          <Link to="/privacy" className="underline">privacy</Link>
+          {' · '}
+          <Link to="/terms" className="underline">terms</Link>
         </p>
       </footer>
     </div>
