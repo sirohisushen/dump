@@ -519,7 +519,7 @@ export function GroupGallery({
           </div>
         </main>
       ) : (
-        <main className="columns-2 flex-1 gap-2 px-2 pb-28 pt-3 sm:columns-3 [&>*]:mb-2 [&>*]:break-inside-avoid">
+        <main className="columns-2 flex-1 gap-2 px-2 pb-28 pt-7 sm:columns-3 [&>*]:mb-2 [&>*]:break-inside-avoid">
           {items.map((item, i) => (
             <div key={item.id} ref={i === 0 ? firstNewRef : undefined} className="relative">
               {newIds.has(item.id) && (

@@ -156,6 +156,14 @@ export function Profile() {
           className="hidden"
           onChange={(e) => changeAvatar(e.target.files?.[0])}
         />
+        {uploadedUrl && (
+          <button
+            onClick={saveAvatarSpec}
+            className="no-select mt-2 text-xs font-bold text-muted underline transition active:scale-95"
+          >
+            use my dicebear instead
+          </button>
+        )}
 
         {/* dicebear customizer */}
         {spec && (
