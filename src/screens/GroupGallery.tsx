@@ -829,7 +829,7 @@ function Viewer({
               <button
                 key={emoji}
                 onClick={() => onReact(emoji)}
-                className={`flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-2 text-[1.6rem] leading-none transition active:scale-90 ${
+                className={`flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-2 text-[1.8rem] leading-none transition active:scale-90 ${
                   mine ? 'bg-magenta-tint ring-1 ring-magenta' : ''
                 }`}
               >

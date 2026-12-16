@@ -59,7 +59,7 @@ export function PhotoMenu({
               <button
                 key={emoji}
                 onClick={() => onReact(emoji)}
-                className={`grid aspect-square place-items-center rounded-2xl text-[1.7rem] transition active:scale-90 ${
+                className={`grid aspect-square place-items-center rounded-2xl text-[2.1rem] transition active:scale-90 ${
                   mine ? 'bg-magenta-tint ring-1 ring-magenta' : 'hover:bg-card'
                 }`}
               >

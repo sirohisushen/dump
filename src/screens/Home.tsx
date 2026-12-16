@@ -6,16 +6,68 @@ import { supabase } from '../lib/supabase';
 import { listMyGroups, type GroupSummary } from '../lib/groups';
 import { avatarUrl, getProfile, type Profile } from '../lib/profile';
 import { thumbUrl, posterUrl, type MediaItem } from '../lib/media';
-import { timeAgo } from '../lib/comments';
 import { isGuest, signUpWithGoogle } from '../lib/session';
 
-/** Signed-in home (includes guests): your hangouts on a shelf. */
+// ---------- die-cut stickers (baseuikit: white frame, slight tilt) ----------
+
+type Sticker =
+  | { kind: 'label'; text: string }
+  | { kind: 'poster'; name: string; avatar: string | null; emoji: string }
+  | { kind: 'emoji'; emoji: string; count: number }
+  | { kind: 'none' };
+
+const POSTER_EMOJIS = ['🤙', '💀', '🔥', '👀', '📸', '💅', '🗣️'];
+const TILTS = [-8, -5, -3, 3, 5, 8];
+const SPOTS = [
+  { top: '10px', left: '10px' },
+  { top: '10px', right: '10px' },
+  { bottom: '52px', left: '10px' },
+  { bottom: '52px', right: '10px' },
+];
+
+function StickerBadge({ sticker, seed }: { sticker: Sticker; seed: number }) {
+  if (sticker.kind === 'none') return null;
+  const tilt = TILTS[seed % TILTS.length];
+  const spot = SPOTS[(seed >> 1) % SPOTS.length];
+  return (
+    <span
+      className="absolute z-10 flex items-center gap-1 whitespace-nowrap rounded-full border-[3px] border-white bg-paper px-2.5 py-1 text-[0.62rem] font-black uppercase tracking-wide text-ink shadow-[0_4px_16px_rgba(0,0,0,0.45)]"
+      style={{ transform: `rotate(${tilt}deg)`, ...spot }}
+    >
+      {sticker.kind === 'label' && sticker.text}
+      {sticker.kind === 'emoji' && (
+        <>
+          {sticker.emoji}
+          <span className="text-ink/60">×{sticker.count}</span>
+        </>
+      )}
+      {sticker.kind === 'poster' && (
+        <>
+          {sticker.avatar ? (
+            <img src={sticker.avatar} alt="" className="size-4 rounded-full object-cover" />
+          ) : (
+            <span className="grid size-4 place-items-center rounded-full bg-magenta text-[0.5rem] text-white">
+              {sticker.name.charAt(0).toUpperCase()}
+            </span>
+          )}
+          {sticker.name} dumped {sticker.emoji}
+        </>
+      )}
+    </span>
+  );
+}
+
+// ---------- screen ----------
+
+/** Signed-in home (includes guests): your hangouts as a sticker-covered tile grid. */
 export function Home() {
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [groups, setGroups] = useState<GroupSummary[]>([]);
-  const [covers, setCovers] = useState<Record<string, { items: MediaItem[]; latest: string | null }>>({});
+  const [tiles, setTiles] = useState<
+    Record<string, { items: MediaItem[]; sticker: Sticker }>
+  >({});
   const [nameDraft, setNameDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -31,26 +83,43 @@ export function Home() {
         setProfile(profile);
         setGroups(groups);
 
-        // cover strip: latest 3 items per group, one query
         if (groups.length > 0) {
+          const ids = groups.map((g) => g.id);
+
+          // latest media across all groups (covers, freshness, poster info)
           const { data: mediaRows } = await supabase
             .from('media')
-            .select('id, group_id, path, poster_path, kind, width, height, created_at')
-            .in(
-              'group_id',
-              groups.map((g) => g.id),
-            )
+            .select('id, group_id, owner_id, path, poster_path, kind, width, height, created_at')
+            .in('group_id', ids)
             .order('created_at', { ascending: false })
-            .limit(300);
+            .limit(500);
 
-          const byGroup: Record<string, { items: MediaItem[]; latest: string | null }> = {};
+          // reactions per group (for COOKED + most-used emoji chips)
+          const { data: reactionRows } = await supabase
+            .from('reactions')
+            .select('emoji, media!inner(group_id)')
+            .in('media.group_id', ids);
+
+          // per-group aggregates from the media rows
+          type Agg = {
+            items: MediaItem[];
+            latest: string | null;
+            owners: Set<string>;
+            emojiCounts: Map<string, number>;
+          };
+          const agg: Record<string, Agg> = {};
           for (const row of mediaRows ?? []) {
-            const g = (byGroup[row.group_id] ??= { items: [], latest: null });
-            if (g.items.length < 3) {
-              g.items.push({
+            const a = (agg[row.group_id] ??= {
+              items: [],
+              latest: null,
+              owners: new Set(),
+              emojiCounts: new Map(),
+            });
+            if (a.items.length < 4) {
+              a.items.push({
                 id: row.id,
                 groupId: row.group_id,
-                ownerId: '',
+                ownerId: row.owner_id,
                 path: row.path,
                 posterPath: row.poster_path,
                 mimeType: '',
@@ -62,9 +131,83 @@ export function Home() {
                 createdAt: row.created_at,
               });
             }
-            if (!g.latest) g.latest = row.created_at;
+            if (!a.latest) a.latest = row.created_at;
+            a.owners.add(row.owner_id);
           }
-          setCovers(byGroup);
+          for (const r of reactionRows ?? []) {
+            const groupId = (r.media as unknown as { group_id: string } | null)?.group_id;
+            const a = groupId ? agg[groupId] : undefined;
+            if (a) a.emojiCounts.set(r.emoji, (a.emojiCounts.get(r.emoji) ?? 0) + 1);
+          }
+
+          // who dumped last (per group) for poster chips
+          const posterIds = Object.values(agg)
+            .map((a) => a.items[0]?.ownerId)
+            .filter((id): id is string => Boolean(id));
+          const { data: profileRows } = await supabase
+            .from('profiles')
+            .select('id, display_name, avatar_path')
+            .in('id', posterIds.length > 0 ? posterIds : ['00000000-0000-0000-0000-000000000000']);
+          const profilesById = new Map(
+            (profileRows ?? []).map((p) => [p.id, { name: p.display_name as string, avatar: (p.avatar_path as string | null) ?? null }]),
+          );
+
+          // pick one sticker per group — weighted random, computed once per load
+          const nextTiles: Record<string, { items: MediaItem[]; sticker: Sticker }> = {};
+          let seed = Math.floor(Math.random() * 97);
+          for (const g of groups) {
+            const a = agg[g.id];
+            const items = a?.items ?? [];
+            const latest = a?.latest ?? null;
+            const fresh = latest ? Date.now() - new Date(latest).getTime() < 15 * 60 * 1000 : false;
+            const certified =
+              (a?.owners.size ?? 0) >= g.membersCount && g.mediaCount > 0 && g.membersCount > 1;
+            const cooked =
+              ((a?.emojiCounts.get('🖕') ?? 0) + (a?.emojiCounts.get('🤡') ?? 0)) >= 5;
+
+            const seenKey = `dump:seen:${g.id}`;
+            const seenAt = localStorage.getItem(seenKey);
+            const unseen = seenAt
+              ? items.filter((m) => new Date(m.createdAt).getTime() > new Date(seenAt).getTime()).length
+              : 0;
+
+            const options: Sticker[] = [];
+            if (certified) {
+              options.push({ kind: 'label', text: 'CERTIFIED 🤙' });
+              options.push({ kind: 'label', text: 'CERTIFIED 🤙' }); // weighted
+            }
+            if (fresh) {
+              options.push({ kind: 'label', text: 'FRESH DROP' });
+              options.push({ kind: 'label', text: 'FRESH DROP' });
+            }
+            if (cooked) options.push({ kind: 'label', text: 'COOKED 💀' });
+            if (unseen > 0) options.push({ kind: 'label', text: `${unseen} UNSEEN 👀` });
+
+            const topEmoji = [...(a?.emojiCounts.entries() ?? [])].sort((x, y) => y[1] - x[1])[0];
+            if (topEmoji && topEmoji[1] >= 3) {
+              options.push({ kind: 'emoji', emoji: topEmoji[0], count: topEmoji[1] });
+            }
+
+            const posterId = items[0]?.ownerId;
+            const poster = posterId ? profilesById.get(posterId) : undefined;
+            if (poster && !fresh) {
+              options.push({
+                kind: 'poster',
+                name: poster.name,
+                avatar: avatarUrl(poster.avatar),
+                emoji: POSTER_EMOJIS[seed % POSTER_EMOJIS.length] ?? '🤙',
+              });
+            }
+
+            seed = (seed * 31 + 17) % 997;
+            const sticker: Sticker =
+              options.length === 0 || Math.random() < 0.25
+                ? { kind: 'none' }
+                : (options[Math.floor(Math.random() * options.length)] ?? { kind: 'none' });
+
+            nextTiles[g.id] = { items, sticker };
+          }
+          setTiles(nextTiles);
         }
       }
       setLoading(false);
@@ -112,7 +255,7 @@ export function Home() {
   }
 
   return (
-    <div className="safe-top safe-bottom flex min-h-dvh flex-col px-6">
+    <div className="safe-top safe-bottom flex min-h-dvh flex-col px-4">
       <header className="sticky top-0 z-10 flex h-14 items-center justify-between bg-ink/85 backdrop-blur-lg">
         <span className="text-lg font-black tracking-tight">
           dump<span className="text-magenta">.</span>
@@ -144,62 +287,69 @@ export function Home() {
       )}
 
       <main className="flex-1 pt-2">
-        <h1 className="text-3xl font-black tracking-tight">
+        <h1 className="px-1 text-2xl font-black tracking-tight">
           hey {profile?.displayName ?? 'there'}
         </h1>
-        <p className="mt-1 text-sm text-muted">
+        <p className="mb-4 mt-1 px-1 text-sm text-muted">
           {groups.length === 0
             ? 'Your hangouts live here. Start the first one.'
             : `${groups.length} ${groups.length === 1 ? 'hangout' : 'hangouts'}`}
         </p>
 
-        <ul className="mt-5 space-y-3 pb-4">
-          {groups.map((g) => {
-            const cover = covers[g.id];
+        <div className="grid grid-cols-2 gap-3 pb-4">
+          {groups.map((g, i) => {
+            const tile = tiles[g.id];
+            const items = tile?.items ?? [];
+            const sticker = tile?.sticker ?? { kind: 'none' as const };
+            // collage layout: 1 → full, 2 → split, 3-4 → quadrant grid
+            const collageClass =
+              items.length === 1
+                ? 'grid-cols-1 grid-rows-1'
+                : items.length === 2
+                  ? 'grid-cols-2 grid-rows-1'
+                  : 'grid-cols-2 grid-rows-2';
             return (
-              <li key={g.id}>
-                <button
-                  onClick={() => navigate(`/g/${g.id}`)}
-                  className="w-full rounded-card border border-line bg-card p-3 text-left transition active:scale-[0.98]"
-                >
-                  {/* cover strip */}
-                  <div className="flex h-20 gap-1.5">
-                    {cover && cover.items.length > 0 ? (
-                      cover.items.map((item) => {
-                        const src = item.kind === 'video' ? posterUrl(item) : thumbUrl(item, 320);
-                        return src ? (
-                          <img
-                            key={item.id}
-                            src={src}
-                            alt=""
-                            loading="lazy"
-                            className="h-full min-w-0 flex-1 rounded-xl object-cover"
-                          />
-                        ) : null;
-                      })
-                    ) : (
-                      <div className="grid h-full w-full place-items-center rounded-xl border border-dashed border-line text-xs text-muted">
-                        empty — be the first
-                      </div>
-                    )}
+              <button
+                key={g.id}
+                onClick={() => navigate(`/g/${g.id}`)}
+                className="relative aspect-square overflow-hidden rounded-card border border-line bg-card text-left transition active:scale-[0.97]"
+                style={{ animationDelay: `${i * 40}ms` }}
+              >
+                <StickerBadge sticker={sticker} seed={i + 3} />
+                {items.length > 0 ? (
+                  <div className={`grid size-full ${collageClass} gap-0.5`}>
+                    {items.map((item) => {
+                      const src = item.kind === 'video' ? posterUrl(item) : thumbUrl(item, 320);
+                      return src ? (
+                        <img
+                          key={item.id}
+                          src={src}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <span key={item.id} className="size-full bg-surface" />
+                      );
+                    })}
                   </div>
-
-                  <div className="mt-3 flex items-center justify-between gap-3 px-1">
-                    <span className="truncate font-bold">{g.name}</span>
-                    <span className="shrink-0 rounded-full bg-magenta-tint px-2.5 py-0.5 text-xs font-bold text-magenta">
-                      {g.role === 'owner' ? 'owner' : g.role}
-                    </span>
+                ) : (
+                  <div className="grid size-full place-items-center p-4 text-center">
+                    <p className="text-xs text-muted">empty — be the first 🤙</p>
                   </div>
-                  <p className="mt-0.5 px-1 text-xs text-muted">
-                    {g.mediaCount} {g.mediaCount === 1 ? 'item' : 'items'} ·{' '}
+                )}
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2.5 pb-2 pt-6">
+                  <p className="truncate text-[0.8rem] font-black">{g.name}</p>
+                  <p className="text-[0.62rem] text-white/60">
+                    {g.mediaCount} {g.mediaCount === 1 ? 'dump' : 'dumps'} ·{' '}
                     {g.membersCount} {g.membersCount === 1 ? 'person' : 'people'}
-                    {cover?.latest ? ` · last dump ${timeAgo(cover.latest)}` : ''}
                   </p>
-                </button>
-              </li>
+                </div>
+              </button>
             );
           })}
-        </ul>
+        </div>
       </main>
 
       <footer className="pb-2">
