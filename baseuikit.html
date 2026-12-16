@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>dump — Brand Kit & UI Preview</title>
+  <style>
+    :root {
+      --magenta: #FF1E56;
+      --magenta-deep: #D91143;
+      --coral: #FF4D6D;
+      --blush: #FF8FA3;
+      --magenta-tint: rgba(255, 30, 86, 0.14);
+      --magenta-glow: rgba(255, 30, 86, 0.34);
+
+      --bg: #09080A;
+      --surface: #121013;
+      --card: #19161B;
+      --line: rgba(255, 255, 255, 0.09);
+      --text: #FAF7F8;
+      --muted: #A4999E;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 28px 20px 84px;
+      line-height: 1.4;
+    }
+
+    .wrap {
+      max-width: 1260px;
+      margin: 0 auto;
+    }
+
+    /* Top Positioning Hero */
+    .hero {
+      background: var(--magenta);
+      color: #FFFFFF;
+      border-radius: 26px;
+      padding: 32px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 24px;
+      margin-bottom: 44px;
+      box-shadow: 0 20px 48px var(--magenta-glow);
+    }
+
+    .hero-brand {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .hero-mark {
+      width: 76px;
+      height: 76px;
+      border-radius: 22px;
+      background: #09080A;
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      font-size: 2.5rem;
+      flex-shrink: 0;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .hero-eyebrow {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      background: #09080A;
+      color: #FFFFFF;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2rem, 4vw, 2.9rem);
+      font-weight: 900;
+      letter-spacing: -0.05em;
+      line-height: 1;
+    }
+
+    .hero p {
+      margin-top: 8px;
+      max-width: 560px;
+      font-size: 0.94rem;
+      font-weight: 500;
+    }
+
+    .contrast-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(140px, 1fr));
+      gap: 8px;
+      background: #09080A;
+      padding: 14px;
+      border-radius: 18px;
+      font-size: 0.76rem;
+    }
+
+    .contrast-item {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #141116;
+    }
+
+    .contrast-item strong {
+      display: block;
+      color: var(--blush);
+      margin-bottom: 2px;
+    }
+
+    section {
+      margin-bottom: 48px;
+    }
+
+    .sec-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 18px;
+    }
+
+    .sec-header h2 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .sec-header span {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* Logo Variants */
+    .logo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      gap: 16px;
+    }
+
+    .logo-box {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .preview-stage {
+      height: 156px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage-dark { background: #09080A; }
+    .stage-light { background: #FFFFFF; color: #09080A; }
+    .stage-magenta { background: var(--magenta); color: #FFFFFF; }
+    .stage-transp {
+      background-color: #161318;
+      background-image:
+        linear-gradient(45deg, #231E26 25%, transparent 25%),
+        linear-gradient(-45deg, #231E26 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #231E26 75%),
+        linear-gradient(-45deg, transparent 75%, #231E26 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    .mark-squircle {
+      width: 88px;
+      height: 88px;
+      border-radius: 24px;
+      background: var(--magenta);
+      display: grid;
+      place-items: center;
+      font-size: 2.9rem;
+      box-shadow: 0 10px 24px var(--magenta-glow);
+    }
+
+    .mark-circle {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      background: var(--magenta);
+      display: grid;
+      place-items: center;
+      font-size: 2.8rem;
+    }
+
+    .mark-nobg {
+      font-size: 3.4rem;
+      filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45));
+    }
+
+    .mark-outline {
+      width: 88px;
+      height: 88px;
+      border-radius: 24px;
+      border: 2.5px solid var(--magenta);
+      background: rgba(255, 30, 86, 0.1);
+      display: grid;
+      place-items: center;
+      font-size: 2.8rem;
+    }
+
+    .lockup-tight {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 900;
+      font-size: 1.75rem;
+      letter-spacing: -0.05em;
+    }
+
+    .lockup-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--magenta);
+      display: grid;
+      place-items: center;
+      font-size: 1.3rem;
+    }
+
+    .sticker-dump {
+      background: var(--magenta);
+      color: #FFFFFF;
+      border: 2.5px solid #FFFFFF;
+      border-radius: 14px;
+      padding: 8px 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      font-size: 1.25rem;
+      transform: rotate(-3deg);
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
+    }
+
+    .logo-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo-name { font-weight: 700; font-size: 0.88rem; }
+    .pill {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--magenta-tint);
+      color: var(--blush);
+    }
+
+    .logo-sub { font-size: 0.76rem; color: var(--muted); }
+
+    /* Swatches */
+    .swatch-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px;
+    }
+
+    .swatch-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .swatch-color { height: 76px; }
+    .swatch-meta { padding: 11px 12px; }
+    .swatch-title { font-weight: 700; font-size: 0.84rem; }
+    .swatch-code { font-family: monospace; font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+    /* App UI Mockup */
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 22px;
+      align-items: start;
+    }
+
+    .phone-mock {
+      background: var(--bg);
+      border: 2px solid #262129;
+      border-radius: 30px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .phone-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand-mini {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      font-size: 1.25rem;
+      letter-spacing: -0.05em;
+    }
+
+    .brand-mini .shaka-chip {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--magenta);
+      display: grid;
+      place-items: center;
+      font-size: 1rem;
+    }
+
+    .dump-count-btn {
+      background: var(--magenta);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .event-banner {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .event-title { font-weight: 800; font-size: 0.92rem; letter-spacing: -0.02em; }
+    .event-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+    .raw-tag {
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: var(--blush);
+      background: var(--magenta-tint);
+      padding: 4px 8px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+
+    /* Tight raw photo grid */
+    .dump-collage {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 6px;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .dump-collage .col-stack {
+      display: grid;
+      grid-template-rows: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .shot {
+      background-size: cover;
+      background-position: center;
+      position: relative;
+      min-height: 112px;
+    }
+
+    .shot.main-shot { min-height: 230px; }
+
+    .raw-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(9, 8, 10, 0.78);
+      color: #FFFFFF;
+      font-size: 0.64rem;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+    }
+
+    .shooter-tag {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: var(--magenta);
+      color: #FFFFFF;
+      font-size: 0.64rem;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+
+    .action-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .shaka-react {
+      background: var(--card);
+      border: 1px solid var(--line);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .shaka-react.active {
+      border-color: var(--magenta);
+      background: var(--magenta-tint);
+    }
+
+    .cta-drop {
+      background: var(--magenta);
+      color: #FFFFFF;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .notes-panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .notes-panel h3 {
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .rule-item {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 12px 14px;
+      border-left: 3px solid var(--magenta);
+    }
+
+    .rule-item strong {
+      display: block;
+      font-size: 0.85rem;
+      margin-bottom: 3px;
+    }
+
+    .rule-item p {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: var(--magenta);
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 10px 16px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      box-shadow: 0 10px 24px var(--magenta-glow);
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Hero -->
+    <div class="hero">
+      <div class="hero-brand">
+        <div class="hero-mark">🤙</div>
+        <div>
+          <span class="hero-eyebrow">Brand & UI Kit</span>
+          <h1>dump</h1>
+          <p>WhatsApp is for texting. Instagram is for showing off. Google Drive is for work. <strong>dump</strong> is where your crew’s raw, full-res memories land together.</p>
+        </div>
+      </div>
+
+      <div class="contrast-strip">
+        <div class="contrast-item">
+          <strong>PRIMARY</strong>
+          #FF1E56
+        </div>
+        <div class="contrast-item">
+          <strong>CORAL</strong>
+          #FF4D6D
+        </div>
+        <div class="contrast-item">
+          <strong>DARK CANVAS</strong>
+          #09080A
+        </div>
+        <div class="contrast-item">
+          <strong>VIBE</strong>
+          Raw • Tight • Social
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. Logo Variants -->
+    <section>
+      <div class="sec-header">
+        <h2>1. dump + 🤙 Shaka Variants</h2>
+        <span>Solid backgrounds, transparent/no-bg mark, outlines, wordmarks & stickers</span>
+      </div>
+
+      <div class="logo-grid">
+        <div class="logo-box">
+          <div class="preview-stage stage-dark">
+            <div class="mark-squircle">🤙</div>
+          </div>
+          <div class="logo-meta">
+            <span class="logo-name">App Icon (With BG)</span>
+            <span class="pill">SOLID #FF1E56</span>
+          </div>
+          <p class="logo-sub">Primary home-screen icon on rounded squircle.</p>
+        </div>
+
+        <div class="logo-box">
+          <div class="preview-stage stage-transp">
+            <div class="mark-nobg">🤙</div>
+          </div>
+          <div class="logo-meta">
+            <span class="logo-name">Raw Shaka (No BG)</span>
+            <span class="pill">TRANSPARENT</span>
+          </div>
+          <p class="logo-sub">Frameless mark for photo corners, watermarks & reactions.</p>
+        </div>
+
+        <div class="logo-box">
+          <div class="preview-stage stage-dark">
+            <div class="lockup-tight">
+              <span class="lockup-badge">🤙</span>
+              <span>dump</span>
+            </div>
+          </div>
+          <div class="logo-meta">
+            <span class="logo-name">Tight Wordmark (Dark)</span>
+            <span class="pill">BADGE + TYPE</span>
+          </div>
+          <p class="logo-sub">Compact lowercase wordmark with negative letter-spacing.</p>
+        </div>
+
+        <div class="logo-box">
+          <div class="preview-stage stage-light">
+            <div class="lockup-tight">
+              <span class="lockup-badge">🤙</span>
+              <span>dump</span>
+            </div>
+          </div>
+          <div class="logo-meta">
+            <span class="logo-name">Tight Wordmark (Light)</span>
+            <span class="pill">LIGHT BG</span>
+          </div>
+          <p class="logo-sub">High-contrast dark ink on crisp white for shares/sheets.</p>
+        </div>
+
+        <div class="logo-box">
+          <div class="preview-stage stage-magenta">
+            <div class="lockup-tight">
+              <span style="font-size:1.7rem;">🤙</span>
+              <span>dump</span>
+            </div>
+          </div>
+          <div class="logo-meta">
+            <span class="logo-name">Full Magenta Lockup</span>
+            <span class="pill">WITH BG</span>
+          </div>
+          <p class="logo-sub">Bold splash screen or group invite header on #FF1E56.</p>
+        </div>
+
+        <div class="logo-box">
+          <div class="preview-stage stage-dark">
+            <div class="mark-outline">🤙</div>
+          </div>
+          <div class="logo-meta">
+            <span class="logo-name">Outline Frame</span>
+            <span class="pill">NO FILL BG</span>
+          </div>
+          <p class="logo-sub">Thin magenta border + soft tint for empty group slots.</p>
+        </div>
+
+        <div class="logo-box">
+          <div class="preview-stage stage-dark">
+            <div class="mark-circle">🤙</div>
+          </div>
+          <div class="logo-meta">
+            <span class="logo-name">Circle Badge</span>
+            <span class="pill">AVATAR RING</span>
+          </div>
+          <p class="logo-sub">Circular Shaka for group avatars, pings & chat bubbles.</p>
+        </div>
+
+        <div class="logo-box">
+          <div class="preview-stage stage-transp">
+            <div class="sticker-dump">
+              <span>🤙</span>
+              <span>dump</span>
+            </div>
+          </div>
+          <div class="logo-meta">
+            <span class="logo-name">Die-Cut Sticker</span>
+            <span class="pill">STAMP</span>
+          </div>
+          <p class="logo-sub">White border + slight tilt for photo stamps & merch.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Palette -->
+    <section>
+      <div class="sec-header">
+        <h2>2. Hyper Magenta / Hot Coral Tokens</h2>
+        <span>Click any swatch to copy hex</span>
+      </div>
+
+      <div class="swatch-row">
+        <div class="swatch-card" onclick="copyHex('#FF1E56')">
+          <div class="swatch-color" style="background:#FF1E56;"></div>
+          <div class="swatch-meta">
+            <div class="swatch-title">Hyper Magenta</div>
+            <div class="swatch-code">#FF1E56</div>
+          </div>
+        </div>
+
+        <div class="swatch-card" onclick="copyHex('#FF4D6D')">
+          <div class="swatch-color" style="background:#FF4D6D;"></div>
+          <div class="swatch-meta">
+            <div class="swatch-title">Hot Coral</div>
+            <div class="swatch-code">#FF4D6D</div>
+          </div>
+        </div>
+
+        <div class="swatch-card" onclick="copyHex('#FF8FA3')">
+          <div class="swatch-color" style="background:#FF8FA3;"></div>
+          <div class="swatch-meta">
+            <div class="swatch-title">Soft Coral Tag</div>
+            <div class="swatch-code">#FF8FA3</div>
+          </div>
+        </div>
+
+        <div class="swatch-card" onclick="copyHex('#09080A')">
+          <div class="swatch-color" style="background:#09080A; border-bottom:1px solid var(--line);"></div>
+          <div class="swatch-meta">
+            <div class="swatch-title">Raw Black</div>
+            <div class="swatch-code">#09080A</div>
+          </div>
+        </div>
+
+        <div class="swatch-card" onclick="copyHex('#19161B')">
+          <div class="swatch-color" style="background:#19161B;"></div>
+          <div class="swatch-meta">
+            <div class="swatch-title">Card Surface</div>
+            <div class="swatch-code">#19161B</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. How It Works in UI -->
+    <section>
+      <div class="sec-header">
+        <h2>3. In-App Concept: Shared Event Dump</h2>
+        <span>Tight photo grid, unedited tags, zero chasing people for photos</span>
+      </div>
+
+      <div class="app-grid">
+        <div class="phone-mock">
+          <div class="phone-top">
+            <div class="brand-mini">
+              <span class="shaka-chip">🤙</span>
+              <span>dump</span>
+            </div>
+            <button class="dump-count-btn" id="photoCounter" onclick="addPhoto()">+ 48 RAW PICS</button>
+          </div>
+
+          <div class="event-banner">
+            <div>
+              <div class="event-title">Goa Trip — Day 2 Dump</div>
+              <div class="event-meta">6 of 6 there • Full-res synced</div>
+            </div>
+            <span class="raw-tag">UNEDITED</span>
+          </div>
+
+          <div class="dump-collage">
+            <div class="shot main-shot" style="background-image:url('https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=700&q=80');">
+              <span class="raw-badge">FULL RES</span>
+              <span class="shooter-tag">@tariq</span>
+            </div>
+            <div class="col-stack">
+              <div class="shot" style="background-image:url('https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=500&q=80');">
+                <span class="shooter-tag">@maya</span>
+              </div>
+              <div class="shot" style="background-image:url('https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=500&q=80');">
+                <span class="shooter-tag">@devon</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button class="shaka-react active" id="shakaBtn" onclick="bumpShaka()">🤙 <span id="shakaNum">19</span></button>
+            <button class="cta-drop" onclick="addPhoto()">Dump Photos</button>
+          </div>
+        </div>
+
+        <div class="notes-panel">
+          <h3>Why This Visual Direction Fits <code>dump</code></h3>
+
+          <div class="rule-item">
+            <strong>1. Tight Minimalism = Gallery Over Clutter</strong>
+            <p>Thin 6px gaps and minimal chrome keep the focus on the group's actual shots—not heavy captions, likes counters, or feed algorithms.</p>
+          </div>
+
+          <div class="rule-item">
+            <strong>2. Hyper Magenta (#FF1E56) for Action Only</strong>
+            <p>Reserve bright magenta for the 🤙 mark, active group badges, and "Dump Photos" triggers so unedited photos stay natural.</p>
+          </div>
+
+          <div class="rule-item">
+            <strong>3. Attribution Without Performance Pressure</strong>
+            <p>Tagging who snapped each shot (<code>@maya</code>, <code>@tariq</code>) solves "hey send me your pics" while keeping the mood casual instead of curated.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">Copied!</div>
+
+  <script>
+    let count = 48;
+    let shakas = 19;
+
+    function copyHex(hex) {
+      navigator.clipboard?.writeText(hex);
+      const t = document.getElementById("toast");
+      t.textContent = `Copied ${hex}`;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 1500);
+    }
+
+    function addPhoto() {
+      count += 1;
+      document.getElementById("photoCounter").textContent = `+ ${count} RAW PICS`;
+      const t = document.getElementById("toast");
+      t.textContent = `Added 1 full-res shot to the dump (${count} total)`;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 1500);
+    }
+
+    function bumpShaka() {
+      shakas += 1;
+      document.getElementById("shakaNum").textContent = shakas;
+    }
+  </script>
+</body>
+</html>
