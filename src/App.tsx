@@ -1,10 +1,18 @@
-import { useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import { Welcome } from './screens/Welcome';
 import { Auth } from './screens/Auth';
 import { Home } from './screens/Home';
+import { CreateGroup } from './screens/CreateGroup';
+import { GroupEntry } from './screens/GroupEntry';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -28,14 +36,47 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={session ? <Home /> : <Welcome />} />
+        <Route path="/auth" element={<AuthGate session={session} />} />
         <Route
-          path="/auth"
-          element={session ? <Navigate to="/" replace /> : <Auth />}
+          path="/new"
+          element={
+            <RequireSession session={session}>
+              <CreateGroup />
+            </RequireSession>
+          }
+        />
+        <Route
+          path="/g/:id"
+          element={
+            <RequireSession session={session}>
+              <GroupEntry />
+            </RequireSession>
+          }
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
+}
+
+/** Sends signed-out visitors to Google sign-in, remembering where they were going. */
+function RequireSession({ session, children }: { session: Session | null; children: ReactNode }) {
+  const location = useLocation();
+  if (!session) {
+    return <Navigate to="/auth" replace state={{ redirectTo: location.pathname }} />;
+  }
+  return <>{children}</>;
+}
+
+/** After sign-in, return the user to the invite page they came from. */
+function AuthGate({ session }: { session: Session | null }) {
+  const location = useLocation();
+  if (session) {
+    const redirectTo =
+      (location.state as { redirectTo?: string } | null)?.redirectTo ?? '/';
+    return <Navigate to={redirectTo} replace />;
+  }
+  return <Auth />;
 }
 
 function Splash() {

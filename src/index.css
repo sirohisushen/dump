@@ -10,6 +10,7 @@
   --color-magenta-deep: #d91143;
   --color-coral: #ff4d6d;
   --color-blush: #ff8fa3;
+  --color-magenta-tint: rgba(255, 30, 86, 0.14);
 
   /* Surfaces */
   --color-ink: #09080a; /* app background */

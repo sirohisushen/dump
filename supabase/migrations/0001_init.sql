@@ -199,7 +199,7 @@ begin
 end;
 $$;
 
-grant execute on function public.create_group(uuid, text) to authenticated;
+grant execute on function public.create_group(text, text) to authenticated;
 grant execute on function public.join_group(uuid, text, text) to authenticated;
 
 -- ---------- auto-create profile on signup ----------

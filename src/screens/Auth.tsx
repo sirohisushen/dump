@@ -1,20 +1,26 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { supabase } from '../lib/supabase';
 
 /** Google sign-in. OAuth redirect flow — Supabase handles the callback. */
 export function Auth() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // If the user hit an invite link first, send them back there after sign-in.
+  const redirectTo =
+    (location.state as { redirectTo?: string } | null)?.redirectTo ??
+    window.location.origin;
 
   async function signInWithGoogle() {
     setBusy(true);
     setError(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo },
     });
     // A successful call navigates away to Google. If we're still here, it failed.
     if (error) {

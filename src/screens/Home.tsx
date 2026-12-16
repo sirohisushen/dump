@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { Button } from '../components/Button';
 import { supabase } from '../lib/supabase';
+import { listMyGroups, type GroupSummary } from '../lib/groups';
 
-/**
- * Signed-in home. Phase 3 turns this into the groups list;
- * for now it handles display-name onboarding and session proof.
- */
+/** Signed-in home: your groups + create new. */
 export function Home() {
+  const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState('');
+  const [groups, setGroups] = useState<GroupSummary[]>([]);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -18,12 +19,16 @@ export function Home() {
     supabase.auth.getUser().then(async ({ data }) => {
       setUser(data.user);
       if (data.user) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('display_name')
-          .eq('id', data.user.id)
-          .single();
-        setDisplayName(profile?.display_name ?? '');
+        const [profileResult, groupsResult] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('display_name')
+            .eq('id', data.user.id)
+            .single(),
+          listMyGroups().catch(() => []),
+        ]);
+        setDisplayName(profileResult.data?.display_name ?? '');
+        setGroups(groupsResult);
       }
       setLoading(false);
     });
@@ -77,20 +82,44 @@ export function Home() {
         <span className="text-lg font-black tracking-tight">
           dump<span className="text-magenta">.</span>
         </span>
-        <button
-          onClick={signOut}
-          className="no-select px-2 py-1 text-sm text-muted"
-        >
+        <button onClick={signOut} className="no-select px-2 py-1 text-sm text-muted">
           Sign out
         </button>
       </header>
 
-      <main className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-        <h1 className="text-2xl font-black tracking-tight">Hey {displayName}</h1>
-        <p className="max-w-72 text-[0.95rem] text-muted">
-          Groups are coming next. This screen becomes your hangouts list.
+      <main className="flex-1 pt-2">
+        <h1 className="text-3xl font-black tracking-tight">Hey {displayName}</h1>
+        <p className="mt-1 text-sm text-muted">
+          {groups.length === 0
+            ? 'Your hangouts live here. Start the first one.'
+            : `${groups.length} ${groups.length === 1 ? 'hangout' : 'hangouts'}`}
         </p>
+
+        <ul className="mt-5 space-y-3">
+          {groups.map((g) => (
+            <li key={g.id}>
+              <button
+                onClick={() => navigate(`/g/${g.id}`)}
+                className="w-full rounded-card border border-line bg-card p-4 text-left transition active:scale-[0.98]"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="truncate font-bold">{g.name}</span>
+                  <span className="shrink-0 rounded-full bg-magenta-tint px-2.5 py-0.5 text-xs font-bold text-magenta">
+                    {g.role === 'owner' ? 'owner' : g.role}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-muted">
+                  {g.mediaCount} {g.mediaCount === 1 ? 'item' : 'items'}
+                </p>
+              </button>
+            </li>
+          ))}
+        </ul>
       </main>
+
+      <footer className="pb-2 pt-4">
+        <Button onClick={() => navigate('/new')}>Start a new dump</Button>
+      </footer>
     </div>
   );
 }
