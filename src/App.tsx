@@ -15,6 +15,7 @@ import { CreateGroup } from './screens/CreateGroup';
 import { GroupEntry } from './screens/GroupEntry';
 import { Profile } from './screens/Profile';
 import { BottomNav } from './components/BottomNav';
+import { ShakaMark } from './components/Logo';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -100,9 +101,10 @@ function AuthGate({ session }: { session: Session | null }) {
 function Splash() {
   return (
     <div className="grid min-h-dvh place-items-center">
-      <span className="text-2xl font-black tracking-tight">
-        dump<span className="text-magenta">.</span>
-      </span>
+      <div className="flex flex-col items-center gap-4">
+        <ShakaMark size={72} />
+        <span className="text-2xl font-black tracking-tighter">dump</span>
+      </div>
     </div>
   );
 }

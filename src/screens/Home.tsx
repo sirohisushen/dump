@@ -8,6 +8,7 @@ import { avatarUrl, getProfile, type Profile } from '../lib/profile';
 import { thumbUrl, posterUrl, type MediaItem } from '../lib/media';
 import { isGuest } from '../lib/session';
 import { Play } from 'lucide-react';
+import { Logo } from '../components/Logo';
 import { InstallBanner } from '../components/InstallBanner';
 
 // ---------- die-cut stickers (baseuikit: white frame, tilt) ----------
@@ -367,9 +368,7 @@ export function Home() {
   return (
     <div className="safe-top safe-bottom flex min-h-dvh flex-col px-4">
       <header className="sticky top-0 z-10 flex h-14 items-center justify-between bg-ink/85 backdrop-blur-lg">
-        <span className="text-lg font-black tracking-tight">
-          dump<span className="text-magenta">.</span>
-        </span>
+        <Logo size={20} />
         <button
           onClick={() => navigate('/profile')}
           aria-label="Your profile"
