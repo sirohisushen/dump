@@ -13,6 +13,7 @@ export type MediaItem = {
   sizeBytes: number | null;
   width: number | null;
   height: number | null;
+  caption: string | null;
   originalName: string | null;
   createdAt: string;
 };
@@ -48,11 +49,17 @@ export function thumbUrl(item: Pick<MediaItem, 'path'>, width = 720, quality = 8
 
 // ---------- reading ----------
 
+/** Adds or edits a caption after upload (owner only — RLS enforced). */
+export async function setCaption(mediaId: string, caption: string): Promise<void> {
+  const { error } = await supabase.from('media').update({ caption }).eq('id', mediaId);
+  if (error) throw error;
+}
+
 export async function listMedia(groupId: string): Promise<MediaItem[]> {
   const { data, error } = await supabase
     .from('media')
     .select(
-      'id, group_id, owner_id, path, poster_path, mime_type, kind, size_bytes, width, height, original_name, created_at',
+      'id, group_id, owner_id, path, poster_path, mime_type, kind, size_bytes, width, height, caption, original_name, created_at',
     )
     .eq('group_id', groupId)
     .order('created_at', { ascending: false });
@@ -69,6 +76,7 @@ export async function listMedia(groupId: string): Promise<MediaItem[]> {
     sizeBytes: row.size_bytes,
     width: row.width,
     height: row.height,
+    caption: row.caption,
     originalName: row.original_name,
     createdAt: row.created_at,
   }));

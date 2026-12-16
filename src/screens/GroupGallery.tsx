@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { GroupDetail, GroupRole } from '../lib/groups';
 import { inviteUrl, listMembers, type MemberInfo } from '../lib/groups';
-import { avatarUrl } from '../lib/profile';
+import { avatarUrl, updateDisplayName } from '../lib/profile';
 import {
   listMedia,
   mediaUrl,
@@ -10,6 +10,7 @@ import {
   thumbUrl,
   uploadFiles,
   downloadMedia,
+  setCaption,
   type MediaItem,
   type UploadProgress,
 } from '../lib/media';
@@ -30,6 +31,7 @@ import {
   LayoutGrid,
   MessageCircle,
   Play,
+  Pencil,
   Plus,
   Share,
   Trash2,
@@ -76,6 +78,11 @@ export function GroupGallery({
   const [collageOpen, setCollageOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [members, setMembers] = useState<MemberInfo[] | null>(null);
+  // guests must name themselves before their first upload; files wait here
+  const [nameModalOpen, setNameModalOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const [nameBusy, setNameBusy] = useState(false);
+  const pendingFiles = useRef<File[] | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const firstNewRef = useRef<HTMLDivElement>(null);
 
@@ -278,14 +285,17 @@ export function GroupGallery({
 
   // ---------- actions ----------
 
-  const handleFiles = useCallback(
-    async (files: FileList | null) => {
-      if (!files?.length) return;
+  const runUpload = useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) return;
       setUploadError(null);
       try {
-        await uploadFiles(group.id, Array.from(files), setProgress);
+        await uploadFiles(group.id, files, setProgress);
         setBurst((b) => b + 1);
-        setCelebration({ id: Date.now(), text: `you dumped ${files.length} ${randomCelebration()}` });
+        setCelebration({
+          id: Date.now(),
+          text: `you dumped ${files.length} ${randomCelebration()}`,
+        });
       } catch (e) {
         setUploadError(e instanceof Error ? e.message : 'Upload failed');
       } finally {
@@ -295,6 +305,42 @@ export function GroupGallery({
     },
     [group.id],
   );
+
+  const handleFiles = useCallback(
+    async (files: FileList | null) => {
+      if (!files?.length) return;
+      // guests must introduce themselves once — then uploads never ask again
+      if (guest) {
+        const name = myName || (await fetchDisplayNames([userId]))[userId] || '';
+        if (!name || name === 'Guest') {
+          pendingFiles.current = Array.from(files);
+          setNameDraft('');
+          setNameModalOpen(true);
+          return;
+        }
+      }
+      void runUpload(Array.from(files));
+    },
+    [guest, myName, userId, runUpload],
+  );
+
+  async function submitName() {
+    const name = nameDraft.trim().slice(0, 30);
+    if (!name || nameBusy) return;
+    setNameBusy(true);
+    try {
+      await updateDisplayName(userId, name);
+      setMyName(name);
+      setNameModalOpen(false);
+      const files = pendingFiles.current;
+      pendingFiles.current = null;
+      if (files) void runUpload(files); // resume the dump they started
+    } catch {
+      setUploadError('Could not save your name. Try again.');
+    } finally {
+      setNameBusy(false);
+    }
+  }
 
   const myReactionsFor = useCallback(
     (mediaId: string) =>
@@ -629,6 +675,40 @@ export function GroupGallery({
         </>
       )}
 
+      {/* guest name gate — asked once, then uploads flow forever */}
+      {nameModalOpen && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/60 px-6 backdrop-blur-sm">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitName();
+            }}
+            className="w-full max-w-xs rounded-3xl border border-line bg-surface p-6 shadow-2xl"
+          >
+            <p className="text-2xl">🤙</p>
+            <h2 className="mt-2 text-lg font-black tracking-tight">who&apos;s dumping?</h2>
+            <p className="mt-1 text-sm text-muted">
+              Drop a name so the squad knows it&apos;s you. One time only.
+            </p>
+            <input
+              autoFocus
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              maxLength={30}
+              placeholder="your name"
+              className="mt-4 w-full rounded-2xl border border-line bg-card px-4 py-3 text-sm outline-none placeholder:text-muted focus:border-magenta"
+            />
+            <button
+              type="submit"
+              disabled={!nameDraft.trim() || nameBusy}
+              className="no-select mt-3 w-full rounded-full bg-magenta py-3 text-sm font-black text-white transition active:scale-[0.98] disabled:opacity-40"
+            >
+              {nameBusy ? 'saving…' : `dump it${pendingFiles.current?.length ? ` (${pendingFiles.current.length})` : ''}`}
+            </button>
+          </form>
+        </div>
+      )}
+
       {menu && (
         <PhotoMenu
           item={menu.item}
@@ -653,6 +733,9 @@ export function GroupGallery({
           onDeleted={(id) => setItems((prev) => prev?.filter((m) => m.id !== id) ?? prev)}
           reactions={reactions}
           onReact={(mediaId, emoji) => react(mediaId, emoji)}
+          onSetCaption={(id, caption) =>
+            setItems((prev) => prev?.map((m) => (m.id === id ? { ...m, caption } : m)) ?? prev)
+          }
         />
       )}
 
@@ -675,6 +758,7 @@ function rowToMediaItem(row: Record<string, unknown>): MediaItem {
     sizeBytes: (row.size_bytes as number | null) ?? null,
     width: (row.width as number | null) ?? null,
     height: (row.height as number | null) ?? null,
+    caption: (row.caption as string | null) ?? null,
     originalName: (row.original_name as string | null) ?? null,
     createdAt: row.created_at as string,
   };
@@ -870,6 +954,7 @@ function Viewer({
   onDeleted,
   reactions,
   onReact,
+  onSetCaption,
 }: {
   items: MediaItem[];
   index: number;
@@ -880,6 +965,7 @@ function Viewer({
   onDeleted: (id: string) => void;
   reactions: ReactionRow[];
   onReact: (mediaId: string, emoji: string) => void;
+  onSetCaption: (mediaId: string, caption: string) => void;
 }) {
   // the parent clamps index to a valid range and unmounts us when items empty
   const safeIndex = Math.min(index, items.length - 1);
@@ -896,6 +982,10 @@ function Viewer({
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const touch = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null);
+  const [editingCaption, setEditingCaption] = useState(false);
+  const [captionDraft, setCaptionDraft] = useState('');
+  const [captionBusy, setCaptionBusy] = useState(false);
+  const canCaption = item.ownerId === userId;
   const prev = index > 0 ? items[index - 1] : null;
   const next = index < items.length - 1 ? items[index + 1] : null;
 
@@ -1144,6 +1234,68 @@ function Viewer({
       </main>
 
       <footer className="safe-bottom relative z-10 px-4 pb-3">
+        {/* caption — optional, added after upload by the owner */}
+        {editingCaption ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void (async () => {
+                const caption = captionDraft.trim().slice(0, 140);
+                setCaptionBusy(true);
+                try {
+                  await setCaption(item.id, caption);
+                  onSetCaption(item.id, caption);
+                  setEditingCaption(false);
+                } catch {
+                  setError('Could not save the caption.');
+                } finally {
+                  setCaptionBusy(false);
+                }
+              })();
+            }}
+            className="mx-auto mb-2 flex w-full max-w-sm items-center gap-2"
+          >
+            <input
+              autoFocus
+              value={captionDraft}
+              onChange={(e) => setCaptionDraft(e.target.value)}
+              maxLength={140}
+              placeholder="say something about this…"
+              className="min-w-0 flex-1 rounded-full border border-line bg-surface/80 px-4 py-2 text-sm outline-none backdrop-blur-lg placeholder:text-muted focus:border-magenta"
+            />
+            <button
+              type="submit"
+              disabled={captionBusy}
+              className="no-select grid size-9 shrink-0 place-items-center rounded-full bg-magenta text-white transition active:scale-90 disabled:opacity-40"
+              aria-label="Save caption"
+            >
+              <ArrowUp size={16} strokeWidth={2.5} />
+            </button>
+          </form>
+        ) : item.caption ? (
+          <button
+            onClick={() => {
+              setCaptionDraft(item.caption ?? '');
+              setEditingCaption(true);
+            }}
+            className="mx-auto mb-2 flex max-w-full items-center gap-1.5 rounded-full bg-black/40 px-4 py-1.5 text-sm backdrop-blur-sm transition active:scale-95"
+          >
+            <span className="truncate text-white/90">{item.caption}</span>
+            {canCaption && <Pencil size={12} className="shrink-0 text-muted" />}
+          </button>
+        ) : canCaption ? (
+          <button
+            onClick={() => {
+              setCaptionDraft('');
+              setEditingCaption(true);
+            }}
+            className="mx-auto mb-2 flex items-center gap-1.5 rounded-full bg-black/40 px-4 py-1.5 text-xs text-muted backdrop-blur-sm transition active:scale-95"
+          >
+            <Pencil size={12} />
+            add a caption
+          </button>
+        ) : null}
+
         {/* scroll hint: opens the reactions + comments sheet */}
         <button
           onClick={() => setSheetOpen(true)}

@@ -146,6 +146,7 @@ async function fetchHomeData(user: User): Promise<HomeData> {
           sizeBytes: null,
           width: row.width,
           height: row.height,
+          caption: null,
           originalName: null,
           createdAt: row.created_at,
         });
