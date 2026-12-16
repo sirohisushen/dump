@@ -14,6 +14,7 @@ export type GroupDetail = {
   id: string;
   name: string;
   hasPin: boolean;
+  allowGuests: boolean;
   createdAt: string;
 };
 
@@ -21,10 +22,15 @@ export function inviteUrl(groupId: string): string {
   return `${window.location.origin}/g/${groupId}`;
 }
 
-export async function createGroup(name: string, pin: string | null): Promise<string> {
+export async function createGroup(
+  name: string,
+  pin: string | null,
+  allowGuests: boolean,
+): Promise<string> {
   const { data, error } = await supabase.rpc('create_group', {
     p_name: name,
     p_pin: pin,
+    p_allow_guests: allowGuests,
   });
   if (error) throw error;
   return data as string;
@@ -96,7 +102,7 @@ export async function getGroupWithMembership(
   const [groupResult, membershipResult] = await Promise.all([
     supabase
       .from('groups')
-      .select('id, name, pin_code, created_at')
+      .select('id, name, pin_code, allow_guests, created_at')
       .eq('id', groupId)
       .single(),
     user
@@ -119,6 +125,7 @@ export async function getGroupWithMembership(
       id: groupResult.data.id,
       name: groupResult.data.name,
       hasPin: groupResult.data.pin_code !== null,
+      allowGuests: groupResult.data.allow_guests,
       createdAt: groupResult.data.created_at,
     },
     role: (membershipResult.data?.role as GroupRole | undefined) ?? null,

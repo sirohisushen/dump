@@ -24,6 +24,7 @@ type EntryState =
  */
 export function GroupEntry() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const [state, setState] = useState<EntryState>({ status: 'loading' });
 
   const load = useCallback(async () => {
@@ -51,6 +52,16 @@ export function GroupEntry() {
         group: result.group,
         role: result.role,
         guest: isGuest(user),
+      });
+      return;
+    }
+
+    // Groups that disallow guests need a real account before joining.
+    if (!result.group.allowGuests && isGuest(user)) {
+      setState({
+        status: 'error',
+        message: 'This group is for signed-up members only. Sign in with Google to join.',
+        needsSignIn: true,
       });
       return;
     }
@@ -110,8 +121,12 @@ export function GroupEntry() {
           body={state.message}
           action={
             state.needsSignIn
-              ? { label: 'Sign in with Google', onClick: () => (window.location.href = '/auth') }
-              : { label: 'Go home', onClick: () => (window.location.href = '/') }
+              ? {
+                  label: 'Sign in with Google',
+                  // keep the invite destination for after sign-in
+                  onClick: () => navigate('/auth', { state: { redirectTo: `/g/${id}` } }),
+                }
+              : { label: 'Go home', onClick: () => navigate('/') }
           }
         />
       );

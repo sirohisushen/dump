@@ -9,6 +9,7 @@ export function CreateGroup() {
   const [name, setName] = useState('');
   const [pinEnabled, setPinEnabled] = useState(false);
   const [pin, setPin] = useState('');
+  const [allowGuests, setAllowGuests] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,7 +20,11 @@ export function CreateGroup() {
     setBusy(true);
     setError(null);
     try {
-      const groupId = await createGroup(name.trim().slice(0, 60), pinEnabled ? pin : null);
+      const groupId = await createGroup(
+        name.trim().slice(0, 60),
+        pinEnabled ? pin : null,
+        allowGuests,
+      );
       navigate(`/g/${groupId}`, { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong');
@@ -100,6 +105,33 @@ export function CreateGroup() {
               className="w-full rounded-2xl border border-line bg-card px-5 py-3.5 text-center text-2xl font-black tracking-[0.5em] outline-none placeholder:tracking-[0.5em] placeholder:text-muted focus:border-magenta"
             />
           )}
+
+          <button
+            type="button"
+            onClick={() => setAllowGuests((v) => !v)}
+            className="flex w-full items-center justify-between rounded-2xl border border-line bg-card px-5 py-4 text-left"
+          >
+            <span>
+              <span className="block font-bold">Allow guests</span>
+              <span className="block text-sm text-muted">
+                {allowGuests
+                  ? `Anyone with the link${pinEnabled ? ' and PIN' : ''} can view and upload photos & videos`
+                  : 'Only signed-up members can view and upload'}
+              </span>
+            </span>
+            <span
+              aria-hidden
+              className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+                allowGuests ? 'bg-magenta' : 'bg-line'
+              }`}
+            >
+              <span
+                className={`absolute top-1 size-5 rounded-full bg-paper transition-all ${
+                  allowGuests ? 'left-6' : 'left-1'
+                }`}
+              />
+            </span>
+          </button>
         </div>
 
         {error && (
