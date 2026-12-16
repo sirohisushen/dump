@@ -11,6 +11,8 @@ export function Auth() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
 
   // If the user hit an invite link first, send them back there after sign-in.
   const redirectTo =
@@ -35,13 +37,16 @@ export function Auth() {
     setBusy(true);
     setError(null);
     try {
-      await signInWithPhone(phone);
+      await signInWithPhone(phone, name, email);
       navigate(redirectTo === window.location.origin ? '/' : redirectTo, { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong');
       setBusy(false);
     }
   }
+
+  const phoneOk = phone.replace(/\D/g, '').length >= 7;
+  const nameOk = name.trim().length >= 2;
 
   return (
     <div className="safe-top safe-bottom flex min-h-dvh flex-col px-6">
@@ -67,26 +72,45 @@ export function Auth() {
           <p className="rounded-xl bg-card px-4 py-3 text-sm text-coral">{error}</p>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="space-y-2">
           <input
             value={phone}
             onChange={(e) => setPhone(e.target.value.replace(/[^\d+\s-]/g, '').slice(0, 15))}
-            onKeyDown={(e) => e.key === 'Enter' && phone.trim() && void phoneSignIn()}
+            onKeyDown={(e) => e.key === 'Enter' && phoneOk && nameOk && void phoneSignIn()}
             inputMode="tel"
             autoComplete="tel"
-            placeholder="your phone number"
+            placeholder="phone number"
             aria-label="Phone number"
-            className="min-w-0 flex-1 rounded-full border border-line bg-card px-5 py-3.5 text-[0.95rem] outline-none placeholder:text-muted focus:border-magenta"
+            className="w-full rounded-2xl border border-line bg-card px-5 py-3.5 text-[0.95rem] outline-none placeholder:text-muted focus:border-magenta"
           />
-          <button
-            onClick={() => void phoneSignIn()}
-            disabled={busy || phone.replace(/\D/g, '').length < 7}
-            aria-label="Continue with phone"
-            className="no-select grid size-12 shrink-0 place-items-center rounded-full bg-magenta text-white transition active:scale-90 disabled:opacity-40"
-          >
-            →
-          </button>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value.slice(0, 40))}
+            onKeyDown={(e) => e.key === 'Enter' && phoneOk && nameOk && void phoneSignIn()}
+            autoComplete="name"
+            placeholder="your name"
+            aria-label="Name"
+            className="w-full rounded-2xl border border-line bg-card px-5 py-3.5 text-[0.95rem] outline-none placeholder:text-muted focus:border-magenta"
+          />
+          <input
+            value={email}
+            onChange={(e) => setEmail(e.target.value.trim())}
+            onKeyDown={(e) => e.key === 'Enter' && phoneOk && nameOk && void phoneSignIn()}
+            inputMode="email"
+            autoComplete="email"
+            placeholder="email (optional)"
+            aria-label="Email, optional"
+            className="w-full rounded-2xl border border-line bg-card px-5 py-3.5 text-[0.95rem] outline-none placeholder:text-muted focus:border-magenta"
+          />
         </div>
+
+        <button
+          onClick={() => void phoneSignIn()}
+          disabled={busy || !phoneOk || !nameOk}
+          className="no-select w-full rounded-full bg-magenta py-3.5 text-base font-black text-white transition active:scale-[0.98] disabled:opacity-40"
+        >
+          {busy ? 'getting you in…' : 'start dumping →'}
+        </button>
 
         <div className="flex items-center gap-3 py-1">
           <span className="h-px flex-1 bg-line" />
