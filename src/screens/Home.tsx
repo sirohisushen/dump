@@ -81,7 +81,7 @@ export function Home() {
 
   return (
     <div className="safe-top safe-bottom flex min-h-dvh flex-col px-6">
-      <header className="flex h-14 items-center justify-between">
+      <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-line bg-ink/85 px-1 backdrop-blur-lg">
         <span className="text-lg font-black tracking-tight">
           dump<span className="text-magenta">.</span>
         </span>

@@ -116,8 +116,8 @@ export function GroupGallery({
   const uploading = progress !== null;
 
   return (
-    <div className="safe-top safe-bottom relative flex min-h-dvh flex-col px-4">
-      <header className="flex h-14 items-center justify-between">
+    <div className="safe-top safe-bottom relative flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-line bg-ink/85 px-4 backdrop-blur-lg">
         <button
           onClick={() => navigate('/')}
           className="no-select -ml-2 px-2 py-1 text-[0.95rem] text-muted"
@@ -141,7 +141,7 @@ export function GroupGallery({
       {items === null ? (
         <p className="grid flex-1 place-items-center text-muted">Loading…</p>
       ) : items.length === 0 ? (
-        <main className="flex flex-1 flex-col items-center justify-center gap-3 pb-24 text-center">
+        <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-24 text-center">
           <div className="max-w-64 rounded-card border border-dashed border-line px-6 py-8">
             <p className="font-bold">Nothing here yet</p>
             <p className="mt-1 text-sm text-muted">
@@ -152,7 +152,8 @@ export function GroupGallery({
           </div>
         </main>
       ) : (
-        <main className="grid flex-1 grid-cols-3 gap-1 pb-24 sm:grid-cols-4">
+        // Pinterest-style masonry: natural aspect ratios, edge-to-edge
+        <main className="columns-2 flex-1 gap-2 px-2 pb-28 sm:columns-3 [&>*]:mb-2 [&>*]:break-inside-avoid">
           {items.map((item) => (
             <GridCell key={item.id} item={item} onOpen={() => setViewerItem(item)} />
           ))}
@@ -217,20 +218,16 @@ function GridCell({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
   // Photos: CDN thumbnail of the original. Videos: captured poster frame
   // (grid cells are <img>, they can't play video files).
   const src = item.kind === 'video' ? posterUrl(item) : thumbUrl(item);
+  // Real aspect ratio (stored at upload) = no layout shift as images load
+  const ratio =
+    item.width && item.height ? `${item.width} / ${item.height}` : '4 / 5';
   return (
     <button
       onClick={onOpen}
-      className="relative aspect-square overflow-hidden bg-surface transition active:scale-[0.97]"
+      className="relative block w-full overflow-hidden rounded-xl bg-surface transition duration-150 active:scale-[0.98] active:opacity-90"
+      style={{ aspectRatio: ratio }}
     >
-      {src && (
-        <img
-          src={src}
-          alt={item.originalName ?? 'media'}
-          loading="lazy"
-          decoding="async"
-          className="size-full object-cover"
-        />
-      )}
+      {src && <FadeInImage src={src} alt={item.originalName ?? 'media'} />}
       {item.kind === 'video' && (
         <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
           <span className="grid size-10 place-items-center rounded-full bg-white/85 text-sm text-black">
@@ -239,6 +236,23 @@ function GridCell({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
         </span>
       )}
     </button>
+  );
+}
+
+/** Images pop in softly instead of popping harshly mid-scroll. */
+function FadeInImage({ src, alt }: { src: string; alt: string }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      onLoad={() => setLoaded(true)}
+      className={`size-full object-cover transition-opacity duration-300 ${
+        loaded ? 'opacity-100' : 'opacity-0'
+      }`}
+    />
   );
 }
 

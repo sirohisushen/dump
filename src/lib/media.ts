@@ -41,9 +41,9 @@ export function posterUrl(item: MediaItem): string | null {
  * account can only ever transform our own images. Falls back to the
  * original when ImageKit isn't configured.
  */
-export function thumbUrl(item: Pick<MediaItem, 'path'>, width = 480): string {
+export function thumbUrl(item: Pick<MediaItem, 'path'>, width = 640): string {
   if (!IMAGEKIT_ENDPOINT) return mediaUrl(item);
-  return `${IMAGEKIT_ENDPOINT}/${item.path}?tr=w-${width},q-70,fo-auto`;
+  return `${IMAGEKIT_ENDPOINT}/${item.path}?tr=w-${width},q-80,fo-auto`;
 }
 
 // ---------- reading ----------
