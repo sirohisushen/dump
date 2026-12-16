@@ -41,10 +41,17 @@ export type GroupSummary = {
 export type GroupDetail = {
   id: string;
   name: string;
+  pinCode: string | null;
   hasPin: boolean;
   allowGuests: boolean;
   createdAt: string;
 };
+
+/** Owner sets or clears the group PIN (RLS: only the group creator). */
+export async function setGroupPin(groupId: string, pin: string | null): Promise<void> {
+  const { error } = await supabase.from('groups').update({ pin_code: pin }).eq('id', groupId);
+  if (error) throw error;
+}
 
 export function inviteUrl(groupId: string): string {
   return `${window.location.origin}/g/${groupId}`;
@@ -154,6 +161,7 @@ export async function getGroupWithMembership(
     group: {
       id: groupResult.data.id,
       name: groupResult.data.name,
+      pinCode: (groupResult.data.pin_code as string | null) ?? null,
       hasPin: groupResult.data.pin_code !== null,
       allowGuests: groupResult.data.allow_guests,
       createdAt: groupResult.data.created_at,

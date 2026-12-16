@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { GroupDetail, GroupRole } from '../lib/groups';
-import { inviteUrl, listMembers, type MemberInfo } from '../lib/groups';
+import { inviteUrl, listMembers, setGroupPin, type MemberInfo } from '../lib/groups';
 import { avatarUrl, updateDisplayName } from '../lib/profile';
 import {
   listMedia,
@@ -30,9 +30,11 @@ import {
   Download,
   LayoutGrid,
   MessageCircle,
-  Play,
   Pencil,
+  Play,
   Plus,
+  Check,
+  Copy,
   Share,
   Trash2,
   UserPlus,
@@ -83,6 +85,11 @@ export function GroupGallery({
   const [nameDraft, setNameDraft] = useState('');
   const [nameBusy, setNameBusy] = useState(false);
   const pendingFiles = useRef<File[] | null>(null);
+  // invite link + PIN, visible to the whole squad; only the owner edits
+  const [pin, setPin] = useState(group.pinCode);
+  const [pinEditing, setPinEditing] = useState(false);
+  const [pinDraft, setPinDraft] = useState('');
+  const [copied, setCopied] = useState<'link' | 'pin' | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const firstNewRef = useRef<HTMLDivElement>(null);
 
@@ -386,6 +393,24 @@ export function GroupGallery({
     await navigator.clipboard.writeText(url);
   }
 
+  async function copyValue(text: string, which: 'link' | 'pin') {
+    await navigator.clipboard.writeText(text);
+    setCopied(which);
+    setTimeout(() => setCopied(null), 1500);
+  }
+
+  async function savePin(value: string | null) {
+    if (value !== null && !/^\d{4}$/.test(value)) return;
+    try {
+      await setGroupPin(group.id, value);
+      setPin(value);
+      setPinEditing(false);
+      setPinDraft('');
+    } catch {
+      setUploadError('Could not update the PIN.');
+    }
+  }
+
   const reactionCounts = new Map<string, Map<string, number>>();
   for (const r of reactions) {
     let byEmoji = reactionCounts.get(r.mediaId);
@@ -596,6 +621,83 @@ export function GroupGallery({
                       <span className="size-1.5 animate-pulse rounded-full bg-magenta" />
                       live
                     </span>
+                  </div>
+
+                  {/* invite link + PIN — the squad can always grab it */}
+                  <div className="mx-4 mb-3 rounded-2xl border border-line bg-card p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted">
+                          invite link
+                        </p>
+                        <p className="truncate text-xs text-paper/80">{inviteUrl(group.id)}</p>
+                      </div>
+                      <button
+                        onClick={() => void copyValue(inviteUrl(group.id), 'link')}
+                        aria-label="Copy invite link"
+                        className="no-select grid size-9 shrink-0 place-items-center rounded-full bg-magenta text-white transition active:scale-90"
+                      >
+                        {copied === 'link' ? <Check size={15} strokeWidth={3} /> : <Copy size={15} strokeWidth={2.5} />}
+                      </button>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
+                      <div>
+                        <p className="text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted">
+                          pin
+                        </p>
+                        <p className="text-sm font-black tracking-[0.35em] text-paper/90">
+                          {pin ?? 'none'}
+                        </p>
+                      </div>
+                      {role === 'owner' && (
+                        <button
+                          onClick={() => {
+                            setPinDraft(pin ?? '');
+                            setPinEditing((v) => !v);
+                          }}
+                          className="no-select rounded-full border border-line px-3 py-1.5 text-xs font-bold text-paper/80 transition active:scale-95"
+                        >
+                          {pin ? 'change' : 'add pin'}
+                        </button>
+                      )}
+                    </div>
+
+                    {pinEditing && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void savePin(pinDraft.trim());
+                        }}
+                        className="mt-3 flex items-center gap-2"
+                      >
+                        <input
+                          autoFocus
+                          inputMode="numeric"
+                          value={pinDraft}
+                          onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                          placeholder="1234"
+                          className="min-w-0 flex-1 rounded-full border border-line bg-ink px-4 py-2 text-center text-sm font-black tracking-[0.3em] outline-none placeholder:tracking-normal placeholder:text-muted focus:border-magenta"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!/^\d{4}$/.test(pinDraft.trim())}
+                          aria-label="Save PIN"
+                          className="no-select grid size-9 shrink-0 place-items-center rounded-full bg-magenta text-white transition active:scale-90 disabled:opacity-40"
+                        >
+                          <Check size={15} strokeWidth={3} />
+                        </button>
+                        {pin && (
+                          <button
+                            type="button"
+                            onClick={() => void savePin(null)}
+                            className="no-select rounded-full border border-line px-3 py-2 text-xs font-bold text-coral transition active:scale-95"
+                          >
+                            remove
+                          </button>
+                        )}
+                      </form>
+                    )}
                   </div>
 
                   <ul className="max-h-[52vh] overflow-y-auto pb-3">
