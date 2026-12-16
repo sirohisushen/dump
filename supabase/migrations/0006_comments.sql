@@ -7,7 +7,7 @@
 create table public.comments (
   id         uuid primary key default gen_random_uuid(),
   media_id   uuid not null references public.media (id) on delete cascade,
-  user_id    uuid not null references public.profiles (id) on delete cascade,
+  user_id    uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   body       text not null check (char_length(body) between 1 and 300),
   created_at timestamptz not null default now()
 );

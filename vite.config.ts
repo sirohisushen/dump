@@ -10,6 +10,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
+      // serve manifest + SW in dev too, so install/pwa behaves like production
+      devOptions: { enabled: true },
       manifest: {
         name: 'dump',
         short_name: 'dump',
