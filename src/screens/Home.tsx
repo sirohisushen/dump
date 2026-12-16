@@ -17,24 +17,22 @@ type Sticker =
   | { kind: 'none' };
 
 const POSTER_EMOJIS = ['🤙', '💀', '🔥', '👀', '📸', '💅', '🗣️'];
-const TILTS = [-8, -5, -3, 3, 5, 8];
+const TILTS = [-6, -4, -2, 2, 4, 6];
+// die-cut stamps live on a top corner, safely inside the tile (baseuikit)
 const SPOTS = [
   { top: '10px', left: '10px' },
   { top: '10px', right: '10px' },
-  { bottom: '52px', left: '10px' },
-  { bottom: '52px', right: '10px' },
 ];
 
-function StickerBadge({ sticker, seed }: { sticker: Sticker; seed: number }) {
-  if (sticker.kind === 'none') return null;
+function StickerBadge({ sticker, seed }: { sticker: Sticker; seed: number }) {  if (sticker.kind === 'none') return null;
   const tilt = TILTS[seed % TILTS.length];
   const spot = SPOTS[(seed >> 1) % SPOTS.length];
   return (
     <span
-      className="absolute z-10 flex items-center gap-1 whitespace-nowrap rounded-full border-[3px] border-white bg-paper px-2.5 py-1 text-[0.62rem] font-black uppercase tracking-wide text-ink shadow-[0_4px_16px_rgba(0,0,0,0.45)]"
+      className="absolute z-10 flex max-w-[85%] items-center gap-1 rounded-full border-[3px] border-white bg-paper px-2 py-0.5 text-[0.58rem] font-black uppercase tracking-wide text-ink shadow-[0_4px_16px_rgba(0,0,0,0.45)]"
       style={{ transform: `rotate(${tilt}deg)`, ...spot }}
     >
-      {sticker.kind === 'label' && sticker.text}
+      {sticker.kind === 'label' && <span className="truncate">{sticker.text}</span>}
       {sticker.kind === 'emoji' && (
         <>
           {sticker.emoji}
@@ -44,13 +42,15 @@ function StickerBadge({ sticker, seed }: { sticker: Sticker; seed: number }) {
       {sticker.kind === 'poster' && (
         <>
           {sticker.avatar ? (
-            <img src={sticker.avatar} alt="" className="size-4 rounded-full object-cover" />
+            <img src={sticker.avatar} alt="" className="size-4 shrink-0 rounded-full object-cover" />
           ) : (
-            <span className="grid size-4 place-items-center rounded-full bg-magenta text-[0.5rem] text-white">
+            <span className="grid size-4 shrink-0 place-items-center rounded-full bg-magenta text-[0.5rem] text-white">
               {sticker.name.charAt(0).toUpperCase()}
             </span>
           )}
-          {sticker.name} dumped {sticker.emoji}
+          <span className="truncate">
+            {sticker.name} dumped {sticker.emoji}
+          </span>
         </>
       )}
     </span>
@@ -115,7 +115,7 @@ export function Home() {
               owners: new Set(),
               emojiCounts: new Map(),
             });
-            if (a.items.length < 4) {
+            if (a.items.length < 6) {
               a.items.push({
                 id: row.id,
                 groupId: row.group_id,
@@ -301,13 +301,6 @@ export function Home() {
             const tile = tiles[g.id];
             const items = tile?.items ?? [];
             const sticker = tile?.sticker ?? { kind: 'none' as const };
-            // collage layout: 1 → full, 2 → split, 3-4 → quadrant grid
-            const collageClass =
-              items.length === 1
-                ? 'grid-cols-1 grid-rows-1'
-                : items.length === 2
-                  ? 'grid-cols-2 grid-rows-1'
-                  : 'grid-cols-2 grid-rows-2';
             return (
               <button
                 key={g.id}
@@ -317,23 +310,23 @@ export function Home() {
               >
                 <StickerBadge sticker={sticker} seed={i + 3} />
                 {items.length > 0 ? (
-                  <div className={`grid size-full ${collageClass} gap-0.5`}>
-                    {items.map((item) => {
-                      const src = item.kind === 'video' ? posterUrl(item) : thumbUrl(item, 320);
-                      return src ? (
-                        <img
-                          key={item.id}
-                          src={src}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <span key={item.id} className="size-full bg-surface" />
-                      );
-                    })}
-                  </div>
+                  items.length === 1 ? (
+                    <CoverImage item={items[0]!} className="absolute inset-0 size-full" />
+                  ) : (
+                    /* masonry: two mini columns, images at natural aspect ratio */
+                    <div className="flex size-full gap-0.5">
+                      <div className="flex w-1/2 flex-col gap-0.5">
+                        {items.filter((_, i) => i % 2 === 0).map((item) => (
+                          <CoverImage key={item.id} item={item} />
+                        ))}
+                      </div>
+                      <div className="flex w-1/2 flex-col gap-0.5">
+                        {items.filter((_, i) => i % 2 === 1).map((item) => (
+                          <CoverImage key={item.id} item={item} />
+                        ))}
+                      </div>
+                    </div>
+                  )
                 ) : (
                   <div className="grid size-full place-items-center p-4 text-center">
                     <p className="text-xs text-muted">empty — be the first 🤙</p>
@@ -361,6 +354,33 @@ export function Home() {
           {guest ? 'Sign up to start a dump' : 'Start a new dump'}
         </Button>
       </footer>
+    </div>
+  );
+}
+
+/** One image of the tile's masonry cover, at its natural aspect ratio. */
+function CoverImage({ item, className = '' }: { item: MediaItem; className?: string }) {
+  const src = item.kind === 'video' ? posterUrl(item) : thumbUrl(item, 320);
+  const ratio =
+    item.width && item.height ? `${item.width} / ${item.height}` : '3 / 4';
+  return (
+    <div className={`relative w-full overflow-hidden ${className}`} style={{ aspectRatio: ratio }}>
+      {src && (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="size-full object-cover"
+        />
+      )}
+      {item.kind === 'video' && (
+        <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
+          <span className="grid size-6 place-items-center rounded-full bg-white/85 text-[0.6rem] text-black">
+            ▶
+          </span>
+        </span>
+      )}
     </div>
   );
 }
