@@ -9,6 +9,7 @@ import { thumbUrl, posterUrl, type MediaItem } from '../lib/media';
 import { isGuest } from '../lib/session';
 import { Play } from 'lucide-react';
 import { Logo } from '../components/Logo';
+import { Onboarding } from '../components/Onboarding';
 import { InstallBanner } from '../components/InstallBanner';
 
 // ---------- die-cut stickers (baseuikit: white frame, tilt) ----------
@@ -459,6 +460,8 @@ export function Home() {
           })}
         </div>
       </main>
+
+      <Onboarding />
     </div>
   );
 }

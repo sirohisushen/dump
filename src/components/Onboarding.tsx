@@ -1,0 +1,143 @@
+import { useState } from 'react';
+import { ShakaMark } from './Logo';
+import {
+  ScribbleArrow,
+  ScribbleBurst,
+  ScribbleCircle,
+  ScribbleHeart,
+  ScribbleUnderline,
+} from './Scribbles';
+
+const KEY = 'dump:onboarded';
+
+/**
+ * Mini onboarding: 3 beats, hand-drawn scribble style, shows once per
+ * install, skippable in one tap. Zero friction — no screens, just cards.
+ */
+export function Onboarding() {
+  const [show, setShow] = useState(() => !localStorage.getItem(KEY));
+  const [step, setStep] = useState(0);
+
+  if (!show) return null;
+  const done = () => {
+    localStorage.setItem(KEY, '1');
+    setShow(false);
+  };
+
+  const beats = [
+    {
+      title: 'start a dump',
+      copy: 'one group per hangout — a trip, a party, a random tuesday.',
+      visual: (
+        <div className="relative grid place-items-center py-4">
+          <ScribbleBurst className="absolute size-52 text-paper/70" style={{ animationDelay: '0.15s' }} />
+          <ShakaMark size={96} />
+          <ScribbleArrow
+            className="absolute -right-6 bottom-2 size-20 rotate-[24deg] text-magenta"
+            style={{ animationDelay: '0.6s' }}
+          />
+        </div>
+      ),
+    },
+    {
+      title: 'share the link',
+      copy: 'everyone opens it — pin if you set one — and drops their pics. no app to install.',
+      visual: (
+        <div className="relative grid place-items-center py-8">
+          <ScribbleCircle className="absolute size-56 text-magenta" style={{ animationDelay: '0.4s' }} />
+          <div className="relative z-10 flex items-center gap-2 rounded-full border border-line bg-card px-5 py-3 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
+            <span className="text-sm font-bold text-paper/80">dump.app/g/xk2b</span>
+            <span className="rounded-full bg-magenta px-2 py-0.5 text-[0.6rem] font-black text-white">
+              copy
+            </span>
+          </div>
+          <div className="relative z-10 mt-4 flex -space-x-2">
+            {['S', 'J', 'M'].map((c) => (
+              <span
+                key={c}
+                className="grid size-9 place-items-center rounded-full border-2 border-ink bg-magenta text-xs font-black text-white"
+              >
+                {c}
+              </span>
+            ))}
+            <span className="grid size-9 place-items-center rounded-full border-2 border-ink bg-card text-xs font-black text-muted">
+              +7
+            </span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'keep the night',
+      copy: 'react, comment, collage it — and download everything in full-res. forever.',
+      visual: (
+        <div className="relative grid place-items-center py-6">
+          <ScribbleHeart
+            className="absolute -right-4 -top-1 size-24 rotate-12 text-magenta"
+            style={{ animationDelay: '0.5s' }}
+          />
+          <div className="flex items-center gap-2">
+            {['🤙', '💀', '🔥', '😭', '👀'].map((e, i) => (
+              <span
+                key={e}
+                className="row-in grid size-14 place-items-center rounded-2xl border border-line bg-card text-2xl"
+                style={{ animationDelay: `${0.2 + i * 0.08}s` }}
+              >
+                {e}
+              </span>
+            ))}
+          </div>
+          <ScribbleUnderline
+            className="mt-4 h-6 w-44 text-paper/70"
+            style={{ animationDelay: '0.9s' }}
+          />
+        </div>
+      ),
+    },
+  ];
+
+  const beat = beats[step]!;
+  const last = step === beats.length - 1;
+
+  return (
+    <div className="fade-in fixed inset-0 z-[70] flex flex-col bg-ink/95 px-6 backdrop-blur-md">
+      <button
+        onClick={done}
+        className="no-select ml-auto mt-5 px-3 py-1 text-sm font-bold text-muted transition active:scale-95"
+      >
+        skip
+      </button>
+
+      <main key={step} className="page-in flex flex-1 flex-col items-center justify-center gap-2 text-center">
+        {beat.visual}
+        <h2 className="relative mt-6 text-3xl font-black tracking-tight">
+          {beat.title}
+          <ScribbleUnderline
+            className="absolute -bottom-3 left-1/2 h-4 w-32 -translate-x-1/2 text-magenta"
+            style={{ animationDelay: '0.3s' }}
+          />
+        </h2>
+        <p className="mt-5 max-w-72 text-[0.95rem] leading-relaxed text-muted">{beat.copy}</p>
+      </main>
+
+      <div className="safe-bottom flex flex-col items-center gap-5 pb-6">
+        <div className="flex items-center gap-1.5">
+          {beats.map((_, i) => (
+            <span
+              key={i}
+              className={`h-1.5 rounded-full transition-all ${
+                i === step ? 'w-6 bg-magenta' : 'w-1.5 bg-line'
+              }`}
+            />
+          ))}
+        </div>
+        <button
+          onClick={() => (last ? done() : setStep((s) => s + 1))}
+          className="no-select w-full max-w-sm rounded-full bg-magenta py-3.5 text-base font-black text-white transition active:scale-[0.98]"
+        >
+          {last ? "got it, let's dump 🤙" : 'next'}
+        </button>
+      </div>
+    </div>
+  );
+}

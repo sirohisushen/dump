@@ -96,6 +96,18 @@ body {
   animation: row-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
+/* hand-drawn scribbles: strokes draw themselves in */
+@keyframes scribble-in {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.scribble path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: scribble-in 0.7s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
 /* Respect the iPhone notch / home bar in standalone mode */
 .safe-top {
   padding-top: max(env(safe-area-inset-top), 0.75rem);
