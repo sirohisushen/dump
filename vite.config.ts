@@ -30,4 +30,12 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        // Supabase client is big; keep it a separate cached chunk.
+        manualChunks: { supabase: ['@supabase/supabase-js'] },
+      },
+    },
+  },
 });
