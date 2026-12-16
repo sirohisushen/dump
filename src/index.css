@@ -55,20 +55,6 @@ body {
   animation: page-in 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
-/* ---- burn mode: the room is on fire ---- */
-.burn-mode img {
-  filter: saturate(1.4) contrast(1.08);
-}
-.burn-mode .burn-fab {
-  background: linear-gradient(135deg, #ff6a00, #ff1e56);
-  box-shadow: 0 12px 32px rgba(255, 106, 0, 0.45);
-}
-.burn-mode .burn-pill {
-  background: linear-gradient(90deg, #ff6a00, #ff1e56);
-  color: #fff;
-  box-shadow: 0 0 24px rgba(255, 106, 0, 0.5);
-}
-
 /* Respect the iPhone notch / home bar in standalone mode */
 .safe-top {
   padding-top: max(env(safe-area-inset-top), 0.75rem);

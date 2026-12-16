@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { GroupDetail, GroupRole } from '../lib/groups';
-import { inviteUrl, setGroupMode } from '../lib/groups';
+import { inviteUrl } from '../lib/groups';
 import {
   listMedia,
   mediaUrl,
@@ -53,7 +53,6 @@ export function GroupGallery({
   const [peers, setPeers] = useState<Record<string, Peer>>({});
   const [myName, setMyName] = useState('');
   const [owners, setOwners] = useState<Record<string, { name: string; avatar: string | null }>>({});
-  const [mode, setMode] = useState<'normal' | 'burn'>(group.mode);
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
   const [celebration, setCelebration] = useState<{ id: number; text: string } | null>(null);
   const [burst, setBurst] = useState(0);
@@ -61,7 +60,6 @@ export function GroupGallery({
   const firstNewRef = useRef<HTMLDivElement>(null);
 
   const canUpload = role === 'owner' || role === 'member';
-  const burn = mode === 'burn';
   const ownerIdsFetched = useRef<Set<string>>(new Set());
 
   // ---------- data ----------
@@ -201,14 +199,6 @@ export function GroupGallery({
           setReactions((prev) => prev.filter((r) => r.id !== id));
         },
       )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'groups', filter: `id=eq.${group.id}` },
-        (payload) => {
-          const newMode = (payload.new as { mode?: string }).mode;
-          if (newMode === 'burn' || newMode === 'normal') setMode(newMode);
-        },
-      )
       // presence pulse — with a lingering grace period after someone leaves
       .on('presence', { event: 'sync' }, () => {
         const state = channel.presenceState<Record<string, string>>();
@@ -344,18 +334,8 @@ export function GroupGallery({
   const peerList = Object.entries(peers);
   const hereNow = peerList.filter(([, p]) => p.leftAt === null).length;
 
-  async function toggleMode() {
-    const next = burn ? 'normal' : 'burn';
-    setMode(next); // optimistic; realtime confirms to everyone
-    try {
-      await setGroupMode(group.id, next);
-    } catch {
-      setMode(burn ? 'burn' : 'normal');
-    }
-  }
-
   return (
-    <div className={`safe-top safe-bottom relative flex min-h-dvh flex-col ${burn ? 'burn-mode' : ''}`}>
+    <div className="safe-top safe-bottom relative flex min-h-dvh flex-col">
       <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-line bg-ink/85 px-4 backdrop-blur-lg">
         <button
           onClick={() => navigate('/')}
@@ -365,25 +345,14 @@ export function GroupGallery({
         </button>
         <h1 className="max-w-40 truncate text-[0.95rem] font-black tracking-tight">
           {group.name}
-          {burn ? ' 🔥' : ''}
         </h1>
         <button onClick={shareInvite} className="no-select px-1 py-1 text-sm font-bold text-magenta">
           Invite
         </button>
       </header>
 
-      {/* room mode + presence row */}
+      {/* presence row */}
       <div className="flex items-center justify-between px-4 pt-3">
-        <button
-          onClick={toggleMode}
-          className={`no-select rounded-full px-3 py-1.5 text-[0.65rem] font-black uppercase tracking-widest transition active:scale-95 ${
-            burn
-              ? 'burn-pill bg-gradient-to-r from-orange-500 to-magenta text-white'
-              : 'border border-line bg-card text-muted'
-          }`}
-        >
-          {burn ? '🔥 burn mode' : '⚡ normal'}
-        </button>
         {peerList.length > 0 && (
           <div className="flex items-center gap-2">
             <div className="flex -space-x-2">
@@ -485,7 +454,7 @@ export function GroupGallery({
             onClick={() => fileInput.current?.click()}
             disabled={uploading}
             aria-label="Add photos or videos"
-            className="burn-fab no-select fixed bottom-6 right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-3xl font-bold text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
+            className="no-select fixed bottom-6 right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-3xl font-bold text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
           >
             +
           </button>

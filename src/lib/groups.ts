@@ -16,18 +16,8 @@ export type GroupDetail = {
   name: string;
   hasPin: boolean;
   allowGuests: boolean;
-  mode: 'normal' | 'burn';
   createdAt: string;
 };
-
-/** Flip the room between normal and burn mode (live for everyone). */
-export async function setGroupMode(groupId: string, mode: 'normal' | 'burn'): Promise<void> {
-  const { error } = await supabase.rpc('set_group_mode', {
-    p_group_id: groupId,
-    p_mode: mode,
-  });
-  if (error) throw error;
-}
 
 export function inviteUrl(groupId: string): string {
   return `${window.location.origin}/g/${groupId}`;
@@ -115,7 +105,7 @@ export async function getGroupWithMembership(
   const [groupResult, membershipResult] = await Promise.all([
     supabase
       .from('groups')
-      .select('id, name, pin_code, allow_guests, mode, created_at')
+      .select('id, name, pin_code, allow_guests, created_at')
       .eq('id', groupId)
       .single(),
     user
@@ -139,7 +129,6 @@ export async function getGroupWithMembership(
       name: groupResult.data.name,
       hasPin: groupResult.data.pin_code !== null,
       allowGuests: groupResult.data.allow_guests,
-      mode: (groupResult.data.mode as 'normal' | 'burn') ?? 'normal',
       createdAt: groupResult.data.created_at,
     },
     role: (membershipResult.data?.role as GroupRole | undefined) ?? null,
