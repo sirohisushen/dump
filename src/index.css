@@ -55,20 +55,45 @@ body {
   animation: page-in 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
-/* dropdowns: quick pop from their top-right corner */
-@keyframes menu-in {
+/* sheets: slide up from the bottom edge */
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.sheet-in {
+  animation: sheet-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* overlays */
+@keyframes fade-in {
   from {
     opacity: 0;
-    transform: scale(0.94) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+.fade-in {
+  animation: fade-in 0.2s ease-out both;
+}
+
+/* list rows: quick staggered rise */
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-.menu-in {
-  animation: menu-in 0.16s cubic-bezier(0.2, 0.9, 0.3, 1);
-  transform-origin: top right;
+.row-in {
+  animation: row-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
 /* Respect the iPhone notch / home bar in standalone mode */

@@ -25,6 +25,7 @@ import { supabase } from '../lib/supabase';
 import {
   ArrowUp,
   ChevronUp,
+  Crown,
   Download,
   LayoutGrid,
   MessageCircle,
@@ -399,10 +400,10 @@ export function GroupGallery({
           </div>
         )}
         {(items?.length ?? 0) >= 2 && (
-          <div className="relative flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <button
               onClick={() => {
-                setMembersOpen((v) => !v);
+                setMembersOpen(true);
                 if (!members) listMembers(group.id).then(setMembers).catch(() => setMembers([]));
               }}
               className="no-select flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-xs font-bold text-paper/80 transition active:scale-95"
@@ -417,72 +418,6 @@ export function GroupGallery({
               <LayoutGrid size={14} strokeWidth={2.5} />
               collage
             </button>
-
-            {/* members dropdown */}
-            {membersOpen && (
-              <>
-                <button
-                  aria-label="Close members"
-                  onClick={() => setMembersOpen(false)}
-                  className="fixed inset-0 z-30 cursor-default"
-                />
-                <div className="menu-in absolute right-0 top-full z-40 mt-2 w-60 overflow-hidden rounded-2xl border border-line bg-surface/95 shadow-[0_24px_64px_rgba(0,0,0,0.6)] backdrop-blur-xl">
-                  <p className="border-b border-line px-4 pb-2 pt-3 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted">
-                    members
-                  </p>
-                  <ul className="max-h-64 overflow-y-auto p-1.5">
-                    {members === null
-                      ? Array.from({ length: 3 }, (_, i) => (
-                          <li key={i} className="flex items-center gap-2.5 px-2.5 py-2">
-                            <span className="size-8 animate-pulse rounded-full bg-card" />
-                            <span className="h-3 w-24 animate-pulse rounded bg-card" />
-                          </li>
-                        ))
-                      : members.map((m) => {
-                          const here = peers[m.userId]?.leftAt === null;
-                          return (
-                            <li
-                              key={m.userId}
-                              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2"
-                            >
-                              {avatarUrl(m.avatarPath) ? (
-                                <img
-                                  src={avatarUrl(m.avatarPath)!}
-                                  alt=""
-                                  className="size-8 rounded-full object-cover"
-                                />
-                              ) : (
-                                <span className="grid size-8 place-items-center rounded-full bg-card text-xs font-black text-muted">
-                                  {m.name.charAt(0).toUpperCase()}
-                                </span>
-                              )}
-                              <span className="min-w-0 flex-1 truncate text-sm font-bold">
-                                {m.name}
-                                {m.userId === userId && <span className="font-normal text-muted"> (you)</span>}
-                              </span>
-                              {here && (
-                                <span
-                                  title="here now"
-                                  className="size-2 shrink-0 rounded-full bg-magenta"
-                                />
-                              )}
-                              {m.role === 'owner' && (
-                                <span className="shrink-0 rounded-full bg-magenta-tint px-2 py-0.5 text-[0.6rem] font-black text-magenta">
-                                  host
-                                </span>
-                              )}
-                              {m.role === 'guest' && (
-                                <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[0.6rem] font-bold text-muted">
-                                  guest
-                                </span>
-                              )}
-                            </li>
-                          );
-                        })}
-                  </ul>
-                </div>
-              </>
-            )}
           </div>
         )}
       </div>
@@ -582,6 +517,117 @@ export function GroupGallery({
 
       {celebration && <CelebrationToast message={celebration.text} />}
       <Confetti burstKey={burst} />
+
+      {/* members sheet */}
+      {membersOpen && (
+        <>
+          <button
+            aria-label="Close members"
+            onClick={() => setMembersOpen(false)}
+            className="fade-in fixed inset-0 z-40 cursor-default bg-black/50"
+          />
+          <div className="sheet-in safe-bottom fixed inset-x-0 bottom-0 z-50 max-h-[76%] overflow-hidden rounded-t-3xl border-t border-line bg-surface/95 backdrop-blur-xl">
+            <div className="flex items-center justify-center pb-1 pt-2.5">
+              <span className="h-1 w-10 rounded-full bg-line" />
+            </div>
+
+            {(() => {
+              const people = members?.filter((m) => m.role !== 'guest') ?? null;
+              const guestCount = (members?.length ?? 0) - (people?.length ?? 0);
+              const inRoom = hereNow + 1; // peers + you
+              return (
+                <>
+                  <div className="flex items-end justify-between px-5 pb-3 pt-1">
+                    <div>
+                      <h2 className="text-lg font-black tracking-tight">the squad</h2>
+                      <p className="text-xs text-muted">
+                        {people === null
+                          ? 'loading…'
+                          : `${people.length} ${people.length === 1 ? 'person' : 'people'} · ${inRoom} in the room`}
+                      </p>
+                    </div>
+                    <span className="flex items-center gap-1.5 rounded-full bg-magenta-tint px-3 py-1 text-[0.65rem] font-black text-magenta">
+                      <span className="size-1.5 animate-pulse rounded-full bg-magenta" />
+                      live
+                    </span>
+                  </div>
+
+                  <ul className="max-h-[52vh] overflow-y-auto pb-3">
+                    {people === null
+                      ? Array.from({ length: 4 }, (_, i) => (
+                          <li key={i} className="flex items-center gap-3 px-5 py-2.5">
+                            <span className="size-11 animate-pulse rounded-full bg-card" />
+                            <span className="h-3.5 w-28 animate-pulse rounded bg-card" />
+                          </li>
+                        ))
+                      : people.map((m, i) => {
+                          const here = peers[m.userId]?.leftAt === null;
+                          return (
+                            <li
+                              key={m.userId}
+                              className="row-in flex items-center gap-3 px-5 py-2"
+                              style={{ animationDelay: `${Math.min(i * 40, 400)}ms` }}
+                            >
+                              {avatarUrl(m.avatarPath) ? (
+                                <img
+                                  src={avatarUrl(m.avatarPath)!}
+                                  alt=""
+                                  className={`size-11 shrink-0 rounded-full object-cover ring-2 ${
+                                    m.role === 'owner' ? 'ring-magenta' : 'ring-line'
+                                  }`}
+                                />
+                              ) : (
+                                <span
+                                  className={`grid size-11 shrink-0 place-items-center rounded-full text-sm font-black text-muted ring-2 ${
+                                    m.role === 'owner' ? 'ring-magenta' : 'ring-line'
+                                  }`}
+                                >
+                                  {m.name.charAt(0).toUpperCase()}
+                                </span>
+                              )}
+                              <p className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-black">
+                                {m.role === 'owner' && (
+                                  <Crown
+                                    size={15}
+                                    strokeWidth={2.5}
+                                    className="shrink-0 text-magenta"
+                                    fill="currentColor"
+                                  />
+                                )}
+                                <span className="truncate">
+                                  {m.name}
+                                  {m.userId === userId && (
+                                    <span className="font-normal text-muted"> · you</span>
+                                  )}
+                                </span>
+                              </p>
+                              {here ? (
+                                <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-magenta-tint px-2.5 py-1 text-[0.65rem] font-black text-magenta">
+                                  <span className="size-1.5 animate-pulse rounded-full bg-magenta" />
+                                  in the room
+                                </span>
+                              ) : (
+                                <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[0.65rem] font-bold text-muted">
+                                  away
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
+                  </ul>
+
+                  {guestCount > 0 && (
+                    <p className="border-t border-line px-5 py-2.5 text-center text-xs text-muted">
+                      + {guestCount} anonymous {guestCount === 1 ? 'guest' : 'guests'} browsing
+                      quietly
+                    </p>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        </>
+      )}
 
       {menu && (
         <PhotoMenu
