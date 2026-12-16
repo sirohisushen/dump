@@ -2,6 +2,33 @@ import { supabase } from './supabase';
 
 export type GroupRole = 'owner' | 'member' | 'guest';
 
+export type MemberInfo = {
+  userId: string;
+  role: GroupRole;
+  name: string;
+  avatarPath: string | null;
+};
+
+/** Everyone in a group — for the members list. RLS: members can read. */
+export async function listMembers(groupId: string): Promise<MemberInfo[]> {
+  const { data, error } = await supabase
+    .from('group_members')
+    .select('user_id, role, profiles(display_name, avatar_path)')
+    .eq('group_id', groupId)
+    .order('joined_at', { ascending: true });
+  if (error) throw error;
+  return (data as unknown as {
+    user_id: string;
+    role: string;
+    profiles: { display_name: string; avatar_path: string | null } | null;
+  }[]).map((row) => ({
+    userId: row.user_id,
+    role: (row.role as GroupRole) ?? 'member',
+    name: row.profiles?.display_name ?? 'someone',
+    avatarPath: row.profiles?.avatar_path ?? null,
+  }));
+}
+
 export type GroupSummary = {
   id: string;
   name: string;

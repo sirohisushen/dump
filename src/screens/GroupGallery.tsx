@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { GroupDetail, GroupRole } from '../lib/groups';
-import { inviteUrl } from '../lib/groups';
+import { inviteUrl, listMembers, type MemberInfo } from '../lib/groups';
+import { avatarUrl } from '../lib/profile';
 import {
   listMedia,
   mediaUrl,
@@ -32,6 +33,7 @@ import {
   Share,
   Trash2,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { CelebrationToast, Confetti, randomCelebration } from '../components/Confetti';
@@ -71,6 +73,8 @@ export function GroupGallery({
   const [celebration, setCelebration] = useState<{ id: number; text: string } | null>(null);
   const [burst, setBurst] = useState(0);
   const [collageOpen, setCollageOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [members, setMembers] = useState<MemberInfo[] | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const firstNewRef = useRef<HTMLDivElement>(null);
 
@@ -395,13 +399,91 @@ export function GroupGallery({
           </div>
         )}
         {(items?.length ?? 0) >= 2 && (
-          <button
-            onClick={() => setCollageOpen(true)}
-            className="no-select flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-xs font-bold text-paper/80 transition active:scale-95"
-          >
-            <LayoutGrid size={14} strokeWidth={2.5} />
-            collage
-          </button>
+          <div className="relative flex items-center gap-2">
+            <button
+              onClick={() => {
+                setMembersOpen((v) => !v);
+                if (!members) listMembers(group.id).then(setMembers).catch(() => setMembers([]));
+              }}
+              className="no-select flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-xs font-bold text-paper/80 transition active:scale-95"
+            >
+              <Users size={14} strokeWidth={2.5} />
+              {members?.length ?? ''}
+            </button>
+            <button
+              onClick={() => setCollageOpen(true)}
+              className="no-select flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-xs font-bold text-paper/80 transition active:scale-95"
+            >
+              <LayoutGrid size={14} strokeWidth={2.5} />
+              collage
+            </button>
+
+            {/* members dropdown */}
+            {membersOpen && (
+              <>
+                <button
+                  aria-label="Close members"
+                  onClick={() => setMembersOpen(false)}
+                  className="fixed inset-0 z-30 cursor-default"
+                />
+                <div className="menu-in absolute right-0 top-full z-40 mt-2 w-60 overflow-hidden rounded-2xl border border-line bg-surface/95 shadow-[0_24px_64px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+                  <p className="border-b border-line px-4 pb-2 pt-3 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted">
+                    members
+                  </p>
+                  <ul className="max-h-64 overflow-y-auto p-1.5">
+                    {members === null
+                      ? Array.from({ length: 3 }, (_, i) => (
+                          <li key={i} className="flex items-center gap-2.5 px-2.5 py-2">
+                            <span className="size-8 animate-pulse rounded-full bg-card" />
+                            <span className="h-3 w-24 animate-pulse rounded bg-card" />
+                          </li>
+                        ))
+                      : members.map((m) => {
+                          const here = peers[m.userId]?.leftAt === null;
+                          return (
+                            <li
+                              key={m.userId}
+                              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2"
+                            >
+                              {avatarUrl(m.avatarPath) ? (
+                                <img
+                                  src={avatarUrl(m.avatarPath)!}
+                                  alt=""
+                                  className="size-8 rounded-full object-cover"
+                                />
+                              ) : (
+                                <span className="grid size-8 place-items-center rounded-full bg-card text-xs font-black text-muted">
+                                  {m.name.charAt(0).toUpperCase()}
+                                </span>
+                              )}
+                              <span className="min-w-0 flex-1 truncate text-sm font-bold">
+                                {m.name}
+                                {m.userId === userId && <span className="font-normal text-muted"> (you)</span>}
+                              </span>
+                              {here && (
+                                <span
+                                  title="here now"
+                                  className="size-2 shrink-0 rounded-full bg-magenta"
+                                />
+                              )}
+                              {m.role === 'owner' && (
+                                <span className="shrink-0 rounded-full bg-magenta-tint px-2 py-0.5 text-[0.6rem] font-black text-magenta">
+                                  host
+                                </span>
+                              )}
+                              {m.role === 'guest' && (
+                                <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[0.6rem] font-bold text-muted">
+                                  guest
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
+                  </ul>
+                </div>
+              </>
+            )}
+          </div>
         )}
       </div>
 
@@ -656,9 +738,9 @@ function GridCell({
         {/* uploader attribution — just the face, the grid stays clean */}
         {owner && (
           <span className="pointer-events-none absolute left-1.5 top-1.5">
-            {owner.avatar ? (
+            {avatarUrl(owner.avatar) ? (
               <img
-                src={owner.avatar}
+                src={avatarUrl(owner.avatar) ?? undefined}
                 alt=""
                 className="size-6 rounded-full object-cover ring-2 ring-black/50"
               />
