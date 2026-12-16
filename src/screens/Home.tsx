@@ -10,6 +10,7 @@ import { isGuest } from '../lib/session';
 import { Play } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { Onboarding } from '../components/Onboarding';
+import { DemoTile } from './DemoGroup';
 import { InstallBanner } from '../components/InstallBanner';
 
 // ---------- die-cut stickers (baseuikit: white frame, tilt) ----------
@@ -458,6 +459,7 @@ export function Home() {
               </button>
             );
           })}
+          <DemoTile />
         </div>
       </main>
 
