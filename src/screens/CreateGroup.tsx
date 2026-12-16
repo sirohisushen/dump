@@ -43,7 +43,7 @@ export function CreateGroup() {
         </button>
       </header>
 
-      <main className="flex flex-1 flex-col justify-center gap-6">
+      <main className="flex flex-1 flex-col justify-center gap-6 pb-28">
         <div className="space-y-2">
           <h1 className="text-3xl font-black tracking-tight">New dump</h1>
           <p className="text-[0.95rem] text-muted">
@@ -137,13 +137,15 @@ export function CreateGroup() {
         {error && (
           <p className="rounded-xl bg-card px-4 py-3 text-sm text-coral">{error}</p>
         )}
-      </main>
 
-      <footer className="pb-2">
-        <Button onClick={handleCreate} disabled={busy || !name.trim() || !pinValid}>
+        <Button
+          onClick={handleCreate}
+          disabled={busy || !name.trim() || !pinValid}
+          className="mt-2"
+        >
           {busy ? 'Creating…' : 'Create group'}
         </Button>
-      </footer>
+      </main>
     </div>
   );
 }
