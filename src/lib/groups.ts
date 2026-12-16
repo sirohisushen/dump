@@ -53,6 +53,43 @@ export async function setGroupPin(groupId: string, pin: string | null): Promise<
   if (error) throw error;
 }
 
+export async function setGroupName(groupId: string, name: string): Promise<void> {
+  const { error } = await supabase.from('groups').update({ name }).eq('id', groupId);
+  if (error) throw error;
+}
+
+export async function setGroupAllowGuests(groupId: string, allow: boolean): Promise<void> {
+  const { error } = await supabase
+    .from('groups')
+    .update({ allow_guests: allow })
+    .eq('id', groupId);
+  if (error) throw error;
+}
+
+/** You, walking out. Your photos stay. */
+export async function leaveGroup(groupId: string): Promise<void> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not signed in');
+  const { error } = await supabase
+    .from('group_members')
+    .delete()
+    .eq('group_id', groupId)
+    .eq('user_id', user.id);
+  if (error) throw error;
+}
+
+/**
+ * Owner nukes the group. DB cascades remove members + media rows.
+ * NOTE: storage objects under '{groupId}/' are intentionally left
+ * orphaned for now — bulk object cleanup lands with the storage phase.
+ */
+export async function deleteGroup(groupId: string): Promise<void> {
+  const { error } = await supabase.from('groups').delete().eq('id', groupId);
+  if (error) throw error;
+}
+
 export function inviteUrl(groupId: string): string {
   return `${window.location.origin}/g/${groupId}`;
 }
