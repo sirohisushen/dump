@@ -1043,10 +1043,20 @@ function Viewer({
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
 
-  // --- swipe pager state ---
+  // --- swipe pager + zoom state ---
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const touch = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const pinch = useRef<{ dist: number; scale: number } | null>(null);
+  const panStart = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const lastTap = useRef(0);
+  // zoom resets when you slide to another photo
+  useEffect(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }, [index]);
   const [editingCaption, setEditingCaption] = useState(false);
   const [captionDraft, setCaptionDraft] = useState('');
   const [captionBusy, setCaptionBusy] = useState(false);
@@ -1106,11 +1116,39 @@ function Viewer({
   }, [comments?.length, sheetOpen, comments]);
 
   function onTouchStart(e: React.TouchEvent) {
+    if (e.touches.length === 2) {
+      const a = e.touches[0]!;
+      const b = e.touches[1]!;
+      pinch.current = { dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), scale: zoom };
+      setDragging(false);
+      return;
+    }
     const t = e.touches[0]!;
+    if (zoom > 1) {
+      panStart.current = { x: t.clientX, y: t.clientY, px: pan.x, py: pan.y };
+      touch.current = null;
+      return;
+    }
     touch.current = { x: t.clientX, y: t.clientY, axis: null };
     setDragging(true);
   }
   function onTouchMove(e: React.TouchEvent) {
+    if (e.touches.length === 2 && pinch.current) {
+      const a = e.touches[0]!;
+      const b = e.touches[1]!;
+      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinch.current.dist > 1) {
+        const next = pinch.current.scale * (d / pinch.current.dist);
+        setZoom(Math.min(4, Math.max(1, next)));
+      }
+      return;
+    }
+    if (panStart.current) {
+      const s = panStart.current;
+      const t = e.touches[0]!;
+      setPan({ x: s.px + (t.clientX - s.x), y: s.py + (t.clientY - s.y) });
+      return;
+    }
     const start = touch.current;
     if (!start) return;
     const t = e.touches[0]!;
@@ -1126,14 +1164,33 @@ function Viewer({
       else setDragX(dx);
     }
   }
-  function onTouchEnd() {
+  function onTouchEnd(e: React.TouchEvent) {
+    const wasPinch = pinch.current !== null;
+    if (e.touches.length === 0) pinch.current = null;
+    panStart.current = null;
     const start = touch.current;
     touch.current = null;
-    setDragging(false);
-    if (start?.axis === 'x' && Math.abs(dragX) > 56) {
+
+    // pinch that ended small snaps back to 1x
+    if (zoom <= 1.05) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+    }
+
+    if (!wasPinch && start?.axis === 'x' && zoom === 1 && Math.abs(dragX) > 56) {
       if (dragX < 0 && next) onIndex(index + 1);
       else if (dragX > 0 && prev) onIndex(index - 1);
+    } else if (!wasPinch && !start?.axis && zoom === 1) {
+      // double-tap toggles zoom
+      const now = Date.now();
+      if (now - lastTap.current < 300) {
+        setZoom(2.5);
+        lastTap.current = 0;
+      } else {
+        lastTap.current = now;
+      }
     }
+    setDragging(false);
     setDragX(0);
   }
 
@@ -1271,7 +1328,7 @@ function Viewer({
         </div>
       </header>
 
-      {/* swipeable pager: full-resolution originals, neighbors preloaded */}
+      {/* swipeable + pinch-zoomable pager: full-res originals, neighbors preloaded */}
       <main
         className="relative z-10 flex-1 touch-pan-y overflow-hidden"
         onTouchStart={onTouchStart}
@@ -1289,10 +1346,22 @@ function Viewer({
           {items.map((m, i) => (
             <div
               key={m.id}
-              className="grid h-full w-full shrink-0 place-items-center p-2"
+              className="grid h-full w-full shrink-0 place-items-center overflow-hidden p-2"
               aria-hidden={i !== index}
             >
-              {slide(m, i === index)}
+              <div
+                className="flex h-full w-full items-center justify-center"
+                style={
+                  i === index
+                    ? {
+                        transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                        transition: pinch.current ? 'none' : 'transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1)',
+                      }
+                    : undefined
+                }
+              >
+                {slide(m, i === index)}
+              </div>
             </div>
           ))}
         </div>

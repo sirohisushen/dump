@@ -27,8 +27,30 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Keep v1 minimal: app shell precache only. Runtime caching for media lands in the media phase.
+        // Keep v1 minimal: app shell precache + media runtime cache.
         navigateFallback: '/index.html',
+        runtimeCaching: [
+          {
+            // original photos/videos from Supabase Storage — immutable per path
+            urlPattern: /\/storage\/v1\/object\/public\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'media-orig',
+              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // ImageKit thumbnails carry the ?tr=w- transform param
+            urlPattern: /\?tr=w-/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'media-thumbs',
+              expiration: { maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
       },
     }),
   ],
