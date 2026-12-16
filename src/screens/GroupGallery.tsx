@@ -19,6 +19,7 @@ import {
   REACTION_EMOJIS,
   type ReactionRow,
 } from '../lib/reactions';
+import { listComments, addComment, timeAgo, type Comment } from '../lib/comments';
 import { supabase } from '../lib/supabase';
 import { CelebrationToast, Confetti, randomCelebration } from '../components/Confetti';
 import { PhotoMenu } from '../components/PhotoMenu';
@@ -146,6 +147,9 @@ export function GroupGallery({
         { event: 'INSERT', schema: 'public', table: 'reactions' },
         (payload) => {
           const row = payload.new as Record<string, unknown>;
+          // own reactions are already added optimistically — skipping the echo
+          // prevents the double-count
+          if (row.user_id === myId) return;
           if (!itemsRef.current?.some((m) => m.id === row.media_id)) return;
           setReactions((prev) =>
             prev.some((r) => r.id === row.id)
@@ -450,11 +454,12 @@ export function GroupGallery({
       {viewerItem && (
         <Viewer
           item={viewerItem}
+          userId={userId}
           onClose={() => setViewerItem(null)}
           canDelete={role === 'owner' || viewerItem.ownerId === userId}
           onDeleted={() => setViewerItem(null)}
           myReactions={myReactionsFor(viewerItem.id)}
-          reactionSummary={reactionCounts.get(viewerItem.id)}
+          reactionRows={reactions.filter((r) => r.mediaId === viewerItem.id)}
           onReact={(emoji) => react(viewerItem.id, emoji)}
         />
       )}
@@ -506,6 +511,9 @@ function GridCell({
 }) {
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cellRef = useRef<HTMLButtonElement>(null);
+  const pressStart = useRef<{ x: number; y: number } | null>(null);
+  // set when the long-press fires so the following click doesn't open the viewer
+  const suppressClick = useRef(false);
 
   const cancelPress = () => {
     if (pressTimer.current) {
@@ -528,17 +536,29 @@ function GridCell({
         onPointerDown={(e) => {
           if (e.pointerType === 'mouse' && e.button !== 0) return;
           cancelPress();
+          pressStart.current = { x: e.clientX, y: e.clientY };
           pressTimer.current = setTimeout(() => {
+            suppressClick.current = true;
             navigator.vibrate?.(10);
             const rect = cellRef.current?.getBoundingClientRect();
             if (rect) onLongPress({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
           }, 380);
         }}
+        onPointerMove={(e) => {
+          // only cancel when the finger actually travels (scrolling), not micro-jitter
+          const start = pressStart.current;
+          if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) cancelPress();
+        }}
         onPointerUp={cancelPress}
-        onPointerLeave={cancelPress}
-        onPointerMove={cancelPress}
+        onPointerCancel={cancelPress}
+        onClick={() => {
+          if (suppressClick.current) {
+            suppressClick.current = false;
+            return;
+          }
+          onOpen();
+        }}
         onContextMenu={(e) => e.preventDefault()}
-        onClick={onOpen}
         // lifted = "picked up": sticker pop with white die-cut ring (baseuikit)
         className={`relative block w-full overflow-hidden bg-surface transition-transform duration-200 ${
           lifted
@@ -607,23 +627,91 @@ function FadeInImage({
 
 function Viewer({
   item,
+  userId,
   onClose,
   canDelete,
   onDeleted,
   myReactions,
-  reactionSummary,
+  reactionRows,
   onReact,
 }: {
   item: MediaItem;
+  userId: string;
   onClose: () => void;
   canDelete: boolean;
   onDeleted: () => void;
   myReactions: Set<string>;
-  reactionSummary: Map<string, number> | undefined;
+  reactionRows: ReactionRow[];
   onReact: (emoji: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [comments, setComments] = useState<Comment[] | null>(null);
+  const [draft, setDraft] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // comments for this photo, realtime-synced (own inserts are optimistic)
+  useEffect(() => {
+    let cancelled = false;
+    listComments(item.id)
+      .then((c) => !cancelled && setComments(c))
+      .catch(() => !cancelled && setComments([]));
+
+    const channel = supabase
+      .channel(`comments:${item.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'comments', filter: `media_id=eq.${item.id}` },
+        (payload) => {
+          const row = payload.new as Record<string, unknown>;
+          if (row.user_id === userId) return; // already shown optimistically
+          setComments((prev) =>
+            prev
+              ? [...prev, { id: row.id as string, mediaId: item.id, userId: row.user_id as string, body: row.body as string, createdAt: row.created_at as string, name: null }]
+              : prev,
+          );
+          fetchDisplayNames([row.user_id as string]).then((names) =>
+            setComments((prev) =>
+              prev?.map((c) =>
+                c.id === row.id ? { ...c, name: names[row.user_id as string] ?? null } : c,
+              ) ?? prev,
+            ),
+          );
+        },
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      void supabase.removeChannel(channel);
+    };
+  }, [item.id, userId]);
+
+  // keep the newest comment visible
+  useEffect(() => {
+    if (sheetOpen && comments) {
+      listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
+    }
+  }, [comments?.length, sheetOpen, comments]);
+
+  async function send() {
+    const body = draft.trim();
+    if (!body) return;
+    setDraft('');
+    setComments((prev) => [
+      ...(prev ?? []),
+      { id: `optimistic-${crypto.randomUUID()}`, mediaId: item.id, userId, body, createdAt: new Date().toISOString(), name: 'you' },
+    ]);
+    try {
+      await addComment(item.id, body);
+    } catch {
+      // revert to server truth
+      listComments(item.id)
+        .then(setComments)
+        .catch(() => {});
+    }
+  }
 
   async function remove() {
     if (!confirm('Delete this? This cannot be undone.')) return;
@@ -654,9 +742,28 @@ function Viewer({
     }
   }
 
+  // group reactions by emoji -> names, for the who-reacted section
+  const byEmoji = new Map<string, string[]>();
+  for (const r of reactionRows) {
+    const list = byEmoji.get(r.emoji) ?? [];
+    list.push(r.name ?? 'someone');
+    byEmoji.set(r.emoji, list);
+  }
+  const commentCount = comments?.length ?? 0;
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/95">
-      <header className="safe-top flex items-center justify-between px-4 py-3">
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-black/95">
+      {/* ambient glow: tiny blurred thumb stretched behind, ~free on GPU */}
+      <div aria-hidden className="absolute inset-0">
+        <img
+          src={thumbUrl(item, 128)}
+          alt=""
+          className="size-full scale-125 object-cover opacity-40 blur-2xl"
+        />
+        <div className="absolute inset-0 bg-black/40" />
+      </div>
+
+      <header className="safe-top relative z-10 flex items-center justify-between px-4 py-3">
         <button onClick={onClose} className="no-select px-2 py-1 text-[0.95rem] text-white/70">
           Close
         </button>
@@ -682,7 +789,8 @@ function Viewer({
           </button>
         </div>
       </header>
-      <main className="flex flex-1 items-center justify-center overflow-hidden p-2">
+
+      <main className="relative z-10 flex flex-1 items-center justify-center overflow-hidden p-2">
         {item.kind === 'video' ? (
           <video
             src={mediaUrl(item)}
@@ -699,11 +807,24 @@ function Viewer({
           />
         )}
       </main>
-      <footer className="safe-bottom px-4 pb-3">
+
+      <footer className="safe-bottom relative z-10 px-4 pb-3">
+        {/* scroll hint: opens the reactions + comments sheet */}
+        <button
+          onClick={() => setSheetOpen(true)}
+          className="mx-auto mb-2 flex items-center gap-1.5 rounded-full border border-line bg-surface/80 px-4 py-1.5 text-xs font-bold text-paper/80 backdrop-blur-lg transition active:scale-95"
+        >
+          <span>💬 {commentCount > 0 ? commentCount : ''}</span>
+          <span className="text-muted">reactions & comments</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="text-muted">
+            <path d="M6 15l6-6 6 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+
         <div className="flex items-center justify-center gap-1 overflow-x-auto rounded-full border border-line bg-surface/80 px-2 py-2 backdrop-blur-lg">
           {REACTION_EMOJIS.map((emoji) => {
             const mine = myReactions.has(emoji);
-            const count = reactionSummary?.get(emoji) ?? 0;
+            const count = reactionRows.filter((r) => r.emoji === emoji).length;
             return (
               <button
                 key={emoji}
@@ -720,6 +841,92 @@ function Viewer({
         </div>
         {error && <p className="pt-2 text-center text-sm text-coral">{error}</p>}
       </footer>
+
+      {/* the sheet */}
+      <div
+        className={`absolute inset-x-0 bottom-0 z-20 max-h-[72%] rounded-t-3xl border-t border-line bg-surface/95 backdrop-blur-xl transition-transform duration-300 ${
+          sheetOpen ? 'translate-y-0' : 'translate-y-full'
+        }`}
+        style={{ transitionTimingFunction: 'cubic-bezier(0.2, 0.9, 0.3, 1)' }}
+      >
+        <div className="flex items-center justify-center pb-1 pt-2.5">
+          <button
+            onClick={() => setSheetOpen(false)}
+            aria-label="Close panel"
+            className="no-select grid size-8 place-items-center rounded-full text-muted transition active:scale-90"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div ref={listRef} className="max-h-[52vh] overflow-y-auto px-5 pb-2">
+          {byEmoji.size > 0 && (
+            <section className="mb-4">
+              <p className="mb-2 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted">Reactions</p>
+              <ul className="space-y-1.5">
+                {[...byEmoji.entries()].map(([emoji, names]) => (
+                  <li key={emoji} className="flex items-baseline gap-2 text-sm">
+                    <span className="text-base">{emoji}</span>
+                    <span className="font-bold">{names.length}</span>
+                    <span className="truncate text-muted">{names.join(', ')}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section>
+            <p className="mb-2 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted">Comments</p>
+            {comments === null ? (
+              <p className="py-4 text-sm text-muted">Loading…</p>
+            ) : comments.length === 0 ? (
+              <p className="py-4 text-sm text-muted">No comments yet. Say something.</p>
+            ) : (
+              <ul className="space-y-3 pb-2">
+                {comments.map((c) => (
+                  <li key={c.id} className="flex gap-2.5">
+                    <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-card text-[0.65rem] font-black text-muted">
+                      {(c.name ?? '?').charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted">
+                        <span className="font-bold text-paper">{c.name ?? 'someone'}</span> · {timeAgo(c.createdAt)}
+                      </p>
+                      <p className="break-words text-sm">{c.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+          className="flex items-center gap-2 border-t border-line px-4 py-3"
+        >
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Add a comment…"
+            maxLength={300}
+            className="min-w-0 flex-1 rounded-full border border-line bg-card px-4 py-2.5 text-sm outline-none placeholder:text-muted focus:border-magenta"
+          />
+          <button
+            type="submit"
+            disabled={!draft.trim()}
+            className="no-select grid size-10 shrink-0 place-items-center rounded-full bg-magenta text-white transition active:scale-90 disabled:opacity-40"
+            aria-label="Send comment"
+          >
+            ↑
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
