@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { GroupDetail, GroupRole } from '../lib/groups';
-import { inviteUrl } from '../lib/groups';
+import { inviteUrl, setGroupMode } from '../lib/groups';
 import {
   listMedia,
   mediaUrl,
@@ -52,6 +52,8 @@ export function GroupGallery({
   >(null);
   const [peers, setPeers] = useState<Record<string, Peer>>({});
   const [myName, setMyName] = useState('');
+  const [owners, setOwners] = useState<Record<string, { name: string; avatar: string | null }>>({});
+  const [mode, setMode] = useState<'normal' | 'burn'>(group.mode);
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
   const [celebration, setCelebration] = useState<{ id: number; text: string } | null>(null);
   const [burst, setBurst] = useState(0);
@@ -59,6 +61,8 @@ export function GroupGallery({
   const firstNewRef = useRef<HTMLDivElement>(null);
 
   const canUpload = role === 'owner' || role === 'member';
+  const burn = mode === 'burn';
+  const ownerIdsFetched = useRef<Set<string>>(new Set());
 
   // ---------- data ----------
 
@@ -71,6 +75,29 @@ export function GroupGallery({
       .catch(() => {});
     fetchDisplayNames([userId]).then((names) => setMyName(names[userId] ?? ''));
   }, [group.id, userId]);
+
+  // uploader attribution: names + avatars for every visible photo
+  useEffect(() => {
+    if (!items) return;
+    const missing = [...new Set(items.map((m) => m.ownerId))].filter(
+      (id) => !ownerIdsFetched.current.has(id),
+    );
+    if (missing.length === 0) return;
+    missing.forEach((id) => ownerIdsFetched.current.add(id));
+    supabase
+      .from('profiles')
+      .select('id, display_name, avatar_path')
+      .in('id', missing)
+      .then(({ data }) => {
+        setOwners((prev) => {
+          const next = { ...prev };
+          for (const p of data ?? []) {
+            next[p.id] = { name: p.display_name, avatar: (p.avatar_path as string | null) ?? null };
+          }
+          return next;
+        });
+      });
+  }, [items]);
 
   // "new since last visit" — computed once from localStorage, then marked seen
   useEffect(() => {
@@ -172,6 +199,14 @@ export function GroupGallery({
           const id = (payload.old as { id?: string }).id;
           if (!id) return;
           setReactions((prev) => prev.filter((r) => r.id !== id));
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'groups', filter: `id=eq.${group.id}` },
+        (payload) => {
+          const newMode = (payload.new as { mode?: string }).mode;
+          if (newMode === 'burn' || newMode === 'normal') setMode(newMode);
         },
       )
       // presence pulse — with a lingering grace period after someone leaves
@@ -309,8 +344,18 @@ export function GroupGallery({
   const peerList = Object.entries(peers);
   const hereNow = peerList.filter(([, p]) => p.leftAt === null).length;
 
+  async function toggleMode() {
+    const next = burn ? 'normal' : 'burn';
+    setMode(next); // optimistic; realtime confirms to everyone
+    try {
+      await setGroupMode(group.id, next);
+    } catch {
+      setMode(burn ? 'burn' : 'normal');
+    }
+  }
+
   return (
-    <div className="safe-top safe-bottom relative flex min-h-dvh flex-col">
+    <div className={`safe-top safe-bottom relative flex min-h-dvh flex-col ${burn ? 'burn-mode' : ''}`}>
       <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-line bg-ink/85 px-4 backdrop-blur-lg">
         <button
           onClick={() => navigate('/')}
@@ -318,35 +363,50 @@ export function GroupGallery({
         >
           Home
         </button>
-        <h1 className="max-w-40 truncate text-[0.95rem] font-black tracking-tight">{group.name}</h1>
+        <h1 className="max-w-40 truncate text-[0.95rem] font-black tracking-tight">
+          {group.name}
+          {burn ? ' 🔥' : ''}
+        </h1>
         <button onClick={shareInvite} className="no-select px-1 py-1 text-sm font-bold text-magenta">
           Invite
         </button>
       </header>
 
-      {/* presence pulse */}
-      {peerList.length > 0 && (
-        <div className="flex items-center gap-2 px-4 pt-3">
-          <div className="flex -space-x-2">
-            {peerList.slice(0, 4).map(([id, peer]) => (
-              <span
-                key={id}
-                title={peer.name}
-                className={`grid size-7 place-items-center rounded-full border-2 text-[0.65rem] font-black ${
-                  peer.leftAt
-                    ? 'border-line bg-card text-muted opacity-60'
-                    : 'border-ink bg-magenta text-white'
-                }`}
-              >
-                {peer.name.charAt(0).toUpperCase()}
-              </span>
-            ))}
+      {/* room mode + presence row */}
+      <div className="flex items-center justify-between px-4 pt-3">
+        <button
+          onClick={toggleMode}
+          className={`no-select rounded-full px-3 py-1.5 text-[0.65rem] font-black uppercase tracking-widest transition active:scale-95 ${
+            burn
+              ? 'burn-pill bg-gradient-to-r from-orange-500 to-magenta text-white'
+              : 'border border-line bg-card text-muted'
+          }`}
+        >
+          {burn ? '🔥 burn mode' : '⚡ normal'}
+        </button>
+        {peerList.length > 0 && (
+          <div className="flex items-center gap-2">
+            <div className="flex -space-x-2">
+              {peerList.slice(0, 4).map(([id, peer]) => (
+                <span
+                  key={id}
+                  title={peer.name}
+                  className={`grid size-7 place-items-center rounded-full border-2 text-[0.65rem] font-black ${
+                    peer.leftAt
+                      ? 'border-line bg-card text-muted opacity-60'
+                      : 'border-ink bg-magenta text-white'
+                  }`}
+                >
+                  {peer.name.charAt(0).toUpperCase()}
+                </span>
+              ))}
+            </div>
+            <span className="text-xs text-muted">
+              {hereNow > 0 ? `${hereNow} here` : 'just left'}
+            </span>
           </div>
-          <span className="text-xs text-muted">
-            {hereNow > 0 ? `${hereNow} here` : 'just left'}
-          </span>
-        </div>
-      )}
+        )}
+      </div>
 
       {newIds.size > 0 && (
         <button
@@ -386,10 +446,12 @@ export function GroupGallery({
               <GridCell
                 item={item}
                 priority={i < 12}
+                owner={owners[item.ownerId]}
                 reactionCounts={reactionCounts.get(item.id)}
                 lifted={menu?.item.id === item.id}
                 onOpen={() => setViewerItem(item)}
                 onLongPress={(rect) => setMenu({ item, rect })}
+                onReact={(emoji) => react(item.id, emoji)}
               />
             </div>
           ))}
@@ -403,7 +465,7 @@ export function GroupGallery({
       )}
 
       {uploading && (
-        <div className="fixed inset-x-4 bottom-24 rounded-2xl border border-line bg-surface px-4 py-3">
+        <div className="fixed inset-x-4 bottom-24 z-20 rounded-2xl border border-line bg-surface px-4 py-3">
           <p className="truncate text-sm font-bold">
             Uploading {progress.done + 1}/{progress.total}
           </p>
@@ -423,7 +485,7 @@ export function GroupGallery({
             onClick={() => fileInput.current?.click()}
             disabled={uploading}
             aria-label="Add photos or videos"
-            className="no-select fixed bottom-24 right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-3xl font-bold text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
+            className="burn-fab no-select fixed bottom-6 right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-3xl font-bold text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
           >
             +
           </button>
@@ -498,19 +560,23 @@ function GridCell({
   item,
   onOpen,
   onLongPress,
+  onReact,
   priority,
   lifted,
   reactionCounts,
+  owner,
 }: {
   item: MediaItem;
   onOpen: () => void;
   onLongPress: (rect: { top: number; left: number; width: number; height: number }) => void;
+  onReact: (emoji: string) => void;
   priority: boolean;
   lifted: boolean;
   reactionCounts: Map<string, number> | undefined;
+  owner?: { name: string; avatar: string | null };
 }) {
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cellRef = useRef<HTMLButtonElement>(null);
+  const cellRef = useRef<HTMLDivElement>(null);
   const pressStart = useRef<{ x: number; y: number } | null>(null);
   // set when the long-press fires so the following click doesn't open the viewer
   const suppressClick = useRef(false);
@@ -531,8 +597,11 @@ function GridCell({
 
   return (
     <>
-      <button
+      <div
         ref={cellRef}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => e.key === 'Enter' && onOpen()}
         onPointerDown={(e) => {
           if (e.pointerType === 'mouse' && e.button !== 0) return;
           cancelPress();
@@ -560,7 +629,7 @@ function GridCell({
         }}
         onContextMenu={(e) => e.preventDefault()}
         // lifted = "picked up": sticker pop with white die-cut ring (baseuikit)
-        className={`relative block w-full overflow-hidden bg-surface transition-transform duration-200 ${
+        className={`relative block w-full cursor-pointer overflow-hidden bg-surface transition-transform duration-200 ${
           lifted
             ? 'z-50 scale-110 -rotate-2 rounded-2xl shadow-[0_32px_64px_rgba(0,0,0,0.7)] ring-[3px] ring-white/90'
             : 'rounded-xl'
@@ -575,6 +644,21 @@ function GridCell({
             fetchPriority={priority ? 'high' : 'auto'}
           />
         )}
+        {/* uploader attribution — who posted it is 80% of the joke */}
+        {owner && (
+          <span className="pointer-events-none absolute left-1.5 top-1.5 flex max-w-[70%] items-center gap-1 rounded-full bg-black/55 py-0.5 pl-0.5 pr-2 backdrop-blur-sm">
+            {owner.avatar ? (
+              <img src={owner.avatar} alt="" className="size-5 rounded-full object-cover" />
+            ) : (
+              <span className="grid size-5 place-items-center rounded-full bg-magenta text-[0.55rem] font-black text-white">
+                {owner.name.charAt(0).toUpperCase()}
+              </span>
+            )}
+            <span className="truncate text-[0.65rem] font-bold text-white/90">
+              {owner.name.split(' ')[0]}
+            </span>
+          </span>
+        )}
         {item.kind === 'video' && (
           <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
             <span className="grid size-10 place-items-center rounded-full bg-white/85 text-sm text-black">
@@ -582,17 +666,26 @@ function GridCell({
             </span>
           </span>
         )}
+        {/* chunky tappable reaction chips */}
         {topReactions.length > 0 && (
-          <span className="pointer-events-none absolute bottom-1.5 right-1.5 flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[0.65rem] backdrop-blur-sm">
+          <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1">
             {topReactions.map(([emoji, count]) => (
-              <span key={emoji}>
+              <button
+                key={emoji}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onReact(emoji);
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+                className="no-select flex items-center gap-0.5 rounded-full bg-black/65 px-2 py-1 text-base backdrop-blur-sm transition active:scale-125"
+              >
                 {emoji}
-                {count > 1 && <span className="ml-0.5 text-white/70">{count}</span>}
-              </span>
+                {count > 1 && <span className="text-[0.65rem] font-bold text-white/80">{count}</span>}
+              </button>
             ))}
           </span>
         )}
-      </button>
+      </div>
     </>
   );
 }

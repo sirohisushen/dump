@@ -163,7 +163,7 @@ export function Profile() {
         {error && <p className="mt-4 text-sm text-coral">{error}</p>}
       </main>
 
-      <footer className="space-y-3 pb-2">
+      <footer className="space-y-3 pb-24">
         {user?.is_anonymous ? (
           <Button onClick={() => supabase.auth.linkIdentity({ provider: 'google', options: { redirectTo: window.location.origin } }).catch(() => {})}>
             Sign up with Google

@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase';
 import { listMyGroups, type GroupSummary } from '../lib/groups';
 import { avatarUrl, getProfile, type Profile } from '../lib/profile';
 import { thumbUrl, posterUrl, type MediaItem } from '../lib/media';
-import { isGuest, signUpWithGoogle } from '../lib/session';
+import { isGuest } from '../lib/session';
 import { InstallBanner } from '../components/InstallBanner';
 
 // ---------- die-cut stickers (baseuikit: white frame, tilt) ----------
@@ -408,7 +408,7 @@ export function Home() {
             : `${groups.length} ${groups.length === 1 ? 'hangout' : 'hangouts'} 🎲`}
         </button>
 
-        <div className="grid grid-cols-2 gap-3 pb-4">
+        <div className="grid grid-cols-2 gap-3 pb-28">
           {groups.map((g, i) => {
             const items = tiles[g.id]?.items ?? [];
             const sticker = tiles[g.id]?.sticker ?? { kind: 'none' as const };
@@ -458,16 +458,6 @@ export function Home() {
           })}
         </div>
       </main>
-
-      <footer className="pb-2">
-        <Button
-          onClick={() =>
-            guest ? signUpWithGoogle().catch(() => {}) : navigate('/new')
-          }
-        >
-          {guest ? 'Sign up to start a dump' : 'Start a new dump'}
-        </Button>
-      </footer>
     </div>
   );
 }

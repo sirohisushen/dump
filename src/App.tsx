@@ -14,6 +14,7 @@ import { Home } from './screens/Home';
 import { CreateGroup } from './screens/CreateGroup';
 import { GroupEntry } from './screens/GroupEntry';
 import { Profile } from './screens/Profile';
+import { BottomNav } from './components/BottomNav';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -35,7 +36,18 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
+      {session && <BottomNav />}
+      <Shell session={session} />
+    </BrowserRouter>
+  );
+}
+
+/** Keyed by path so every navigation plays the native slide-fade. */
+function Shell({ session }: { session: Session | null }) {
+  const location = useLocation();
+  return (
+    <div key={location.pathname} className="page-in">
+      <Routes location={location}>
         <Route path="/" element={session ? <Home /> : <Welcome />} />
         <Route path="/auth" element={<AuthGate session={session} />} />
         <Route
@@ -61,7 +73,7 @@ export function App() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+    </div>
   );
 }
 
