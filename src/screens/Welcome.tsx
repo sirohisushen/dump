@@ -1,23 +1,35 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Download, Heart, Link2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Heart, Link2 } from 'lucide-react';
 import { Button } from '../components/Button';
 import { Logo, ShakaMark } from '../components/Logo';
 import {
   ScribbleArrow,
   ScribbleBurst,
+  ScribbleCircle,
   ScribbleHeart,
   ScribbleUnderline,
 } from '../components/Scribbles';
+import { applyTheme, getThemeId, THEMES } from '../lib/theme';
+import { haptic } from '../lib/haptics';
 
-/** Landing page. Signed-out visitors only — small, honest, under development. */
+/** Landing page. Signed-out visitors only. */
 export function Welcome() {
   const navigate = useNavigate();
+  const [themeId, setThemeId] = useState(getThemeId);
+
+  const cycleTheme = (dir: 1 | -1) => {
+    const idx = THEMES.findIndex((t) => t.id === themeId);
+    const next = THEMES[(idx + dir + THEMES.length) % THEMES.length] ?? THEMES[0]!;
+    haptic.light();
+    setThemeId(next.id);
+    applyTheme(next.id);
+  };
 
   return (
     <div className="safe-top safe-bottom flex min-h-dvh flex-col px-6">
       <header className="flex h-14 items-center justify-between">
         <Logo size={22} />
-        {/* under-development die-cut badge */}
         <span className="die-cut rotate-3 select-none rounded-full border border-line bg-card px-3 py-1 text-[0.6rem] font-black uppercase tracking-[0.18em] text-magenta shadow-sm">
           under development
         </span>
@@ -48,31 +60,79 @@ export function Welcome() {
             />
           </span>
         </h1>
-        <p className="mx-auto mt-5 max-w-80 text-center text-[0.95rem] leading-relaxed text-muted">
-          dump is the shared album for hangouts. make a dump, share the link,
-          everyone drops their pics and vids, react, comment, collage, and
-          download it all in full-res. no app store, no &ldquo;send me the
-          pics&rdquo; in the group chat.
+        <p className="mx-auto mt-4 max-w-80 text-center text-[0.95rem] leading-relaxed text-muted">
+          the shared album for hangouts. made for the group chat that ends
+          every night with &ldquo;send me the pics&rdquo;.
         </p>
 
-        {/* ctas */}
-        <div className="mx-auto mt-7 w-full max-w-72">
-          <Button onClick={() => navigate('/auth')}>get started, it&apos;s free</Button>
+        {/* made for */}
+        <div className="mx-auto mt-5 flex max-w-88 flex-wrap items-center justify-center gap-1.5 select-none">
+          <span className="text-[0.7rem] font-black uppercase tracking-[0.18em] text-muted">
+            made for
+          </span>
+          {['trips', 'parties', 'concerts', 'random tuesdays'].map((t, i) => (
+            <span
+              key={t}
+              className={`rounded-full border border-line bg-card px-2.5 py-1 text-[0.7rem] font-bold text-paper/80 ${
+                i % 2 ? 'rotate-[1.5deg]' : '-rotate-[1.5deg]'
+              }`}
+            >
+              {t}
+            </span>
+          ))}
+        </div>
+
+        {/* how it works */}
+        <div className="mx-auto mt-9 flex w-full max-w-88 flex-col gap-3">
+          {(
+            [
+              { n: '1', title: 'make a dump', copy: 'one group per hangout. takes 10 seconds.' },
+              { n: '2', title: 'share the link', copy: 'nobody signs up, nobody installs. tap and you’re in.' },
+              { n: '3', title: 'everyone dumps', copy: 'pics, vids, reactions, comments. live.' },
+            ] as const
+          ).map(({ n, title, copy }) => (
+            <div key={n} className="flex items-center gap-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full border border-line bg-card text-sm font-black text-magenta">
+                {n}
+              </span>
+              <p className="text-sm">
+                <span className="font-black">{title}</span>
+                <span className="text-muted"> {copy}</span>
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {/* sample dump callout */}
+        <div className="relative mx-auto mt-9 w-full max-w-88">
+          <ScribbleCircle
+            className="pointer-events-none absolute -inset-3 z-10 size-[calc(100%+1.5rem)] text-magenta/70"
+            style={{ animationDelay: '0.4s' }}
+          />
           <button
             onClick={() => navigate('/demo')}
-            className="no-select mt-3 flex w-full items-center justify-center gap-1.5 text-sm font-bold text-muted transition active:opacity-60"
+            className="no-select relative flex w-full items-center gap-3 rounded-card border border-line bg-card p-4 text-left transition active:scale-[0.98]"
           >
-            or peek at a sample dump
-            <ScribbleArrow className="inline size-5 -rotate-[18deg] text-magenta" />
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-magenta-tint text-lg">
+              👀
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-black">try it right now</span>
+              <span className="mt-0.5 block text-xs leading-snug text-muted">
+                a sample dump, preloaded. poke around, react to stuff. nothing
+                is saved.
+              </span>
+            </span>
+            <ScribbleArrow className="ml-auto size-7 -rotate-[20deg] shrink-0 text-magenta" />
           </button>
         </div>
 
-        {/* what it does */}
-        <div className="mx-auto mt-10 grid w-full max-w-88 grid-cols-3 gap-2.5">
+        {/* why it wins */}
+        <div className="mx-auto mt-8 grid w-full max-w-88 grid-cols-3 gap-2.5">
           {(
             [
-              { icon: Link2, title: 'one link', copy: 'open it and you’re in. no install.' },
-              { icon: Heart, title: 'react live', copy: 'emojis, comments, chaos.' },
+              { icon: Link2, title: 'one link', copy: 'no app, no accounts for friends.' },
+              { icon: Heart, title: 'stays alive', copy: 'reactions and comments after the night.' },
               { icon: Download, title: 'full-res', copy: 'everyone takes the night home.' },
             ] as const
           ).map(({ icon: Icon, title, copy }, i) => (
@@ -89,7 +149,7 @@ export function Welcome() {
           ))}
         </div>
 
-        {/* sticker strip — pure personality */}
+        {/* sticker strip */}
         <div className="mt-8 flex items-center justify-center gap-2 select-none">
           {['🤙', '💀', '🔥', '📸', '👀'].map((e, i) => (
             <span
@@ -106,7 +166,35 @@ export function Welcome() {
       </main>
 
       <footer className="pb-2 pt-6">
-        <p className="pb-3 text-center text-[0.7rem] text-muted">
+        <div className="mx-auto w-fit">
+          <Button onClick={() => navigate('/auth')}>get started, it&apos;s free</Button>
+        </div>
+
+        {/* theme preview, this page only */}
+        <div className="mt-4 flex items-center justify-center gap-2 select-none">
+          <button
+            onClick={() => cycleTheme(-1)}
+            aria-label="Previous theme"
+            className="no-select grid size-7 place-items-center rounded-full border border-line bg-card text-muted transition active:scale-90"
+          >
+            <ChevronLeft size={15} strokeWidth={2.5} />
+          </button>
+          <span className="text-[0.7rem] font-bold text-muted">
+            vibe: <span className="text-paper">{THEMES.find((t) => t.id === themeId)?.name}</span>
+          </span>
+          <button
+            onClick={() => cycleTheme(1)}
+            aria-label="Next theme"
+            className="no-select grid size-7 place-items-center rounded-full border border-line bg-card text-muted transition active:scale-90"
+          >
+            <ChevronRight size={15} strokeWidth={2.5} />
+          </button>
+        </div>
+        <p className="mt-1.5 text-center text-[0.6rem] text-muted">
+          taps re-skin the whole app, it sticks if you join
+        </p>
+
+        <p className="pb-1 pt-4 text-center text-[0.7rem] text-muted">
           we&apos;re still building, things might break. that&apos;s the fun part. 🤙
         </p>
         <p className="text-center text-[0.65rem] text-muted">
