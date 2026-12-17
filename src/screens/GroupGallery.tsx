@@ -48,6 +48,7 @@ import {
 import { CelebrationToast, Confetti, randomCelebration } from '../components/Confetti';
 import { PhotoMenu } from '../components/PhotoMenu';
 import { Collage } from '../components/Collage';
+import { Stories } from '../components/Stories';
 
 type Peer = { name: string; leftAt: number | null };
 
@@ -601,6 +602,9 @@ export function GroupGallery({
           </div>
         )}
       </div>
+
+      {/* stories — last 24h of dumps, one bubble per person */}
+      {items && <Stories items={items} owners={owners} groupId={group.id} />}
 
       {newIds.size > 0 && (
         <button
