@@ -4,6 +4,8 @@ import type { User } from '@supabase/supabase-js';
 import { Button } from '../components/Button';
 import { supabase } from '../lib/supabase';
 import { listMyGroups } from '../lib/groups';
+import { applyTheme, getThemeId, THEMES } from '../lib/theme';
+import { haptic } from '../lib/haptics';
 import {
   avatarUrl,
   dicebearUrl,
@@ -36,6 +38,7 @@ export function Profile() {
   const [spec, setSpec] = useState<{ style: string; seed: string } | null>(null); // live dicebear pick
   const [savedSpec, setSavedSpec] = useState<{ style: string; seed: string } | null>(null); // last saved pick
   const [savingAvatar, setSavingAvatar] = useState(false);
+  const [themeId, setThemeId] = useState(getThemeId);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -210,6 +213,34 @@ export function Profile() {
             )}
           </div>
         )}
+
+        {/* theme */}
+        <div className="mt-4 w-full max-w-72 rounded-card border border-line bg-card p-4">
+          <p className="mb-3 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted">
+            Theme
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {THEMES.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => {
+                  haptic.light();
+                  setThemeId(t.id);
+                  applyTheme(t.id);
+                }}
+                className={`no-select flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+                  themeId === t.id ? 'bg-magenta/15 text-paper ring-2 ring-magenta' : 'bg-ink text-muted ring-1 ring-line'
+                }`}
+              >
+                <span
+                  className="size-3.5 rounded-full ring-1 ring-line"
+                  style={{ background: t.swatch[2] }}
+                />
+                {t.name}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {/* name */}
         <div className="mt-6 w-full max-w-72 space-y-2">

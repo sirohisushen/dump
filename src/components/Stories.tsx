@@ -144,13 +144,30 @@ export function StoryViewer({ slides, onClose }: { slides: StorySlide[]; onClose
 
 /**
  * The Home "fresh" bubble: ONE gradient highlight that opens every photo
- * posted in your groups in the last 24 hours, story-style.
+ * posted in your groups in the last 24 hours, story-style. Once watched,
+ * the ring goes gray (IG-style) until something new lands.
  */
+const SEEN_KEY = 'dump:stories-seen-at';
+
 export function HomeStoryBubble({ slides }: { slides: StorySlide[] }) {
   const [open, setOpen] = useState(false);
+  const [seenAt, setSeenAt] = useState(() => localStorage.getItem(SEEN_KEY) ?? '');
   if (slides.length === 0) return null;
 
+  const unseen = slides.filter((s) => s.item.createdAt > seenAt).length;
   const latest = slides[0]!;
+
+  const close = () => {
+    // mark everything on screen right now as seen
+    try {
+      localStorage.setItem(SEEN_KEY, latest.item.createdAt);
+    } catch {
+      /* private mode — fine, it just re-freshes next visit */
+    }
+    setSeenAt(latest.item.createdAt);
+    setOpen(false);
+  };
+
   return (
     <>
       <button
@@ -160,7 +177,11 @@ export function HomeStoryBubble({ slides }: { slides: StorySlide[] }) {
         }}
         className="no-select flex flex-col items-center gap-1.5"
       >
-        <span className="story-ring block size-16 shrink-0 overflow-hidden rounded-full p-[2.5px]">
+        <span
+          className={`block size-16 shrink-0 overflow-hidden rounded-full p-[2.5px] transition active:scale-95 ${
+            unseen > 0 ? 'story-ring' : 'ring-2 ring-line'
+          }`}
+        >
           <span className="block size-full overflow-hidden rounded-full border-2 border-ink">
             <img
               src={
@@ -175,10 +196,10 @@ export function HomeStoryBubble({ slides }: { slides: StorySlide[] }) {
           </span>
         </span>
         <span className="text-[0.65rem] font-bold text-paper/80">
-          fresh · {slides.length} new
+          {unseen > 0 ? `fresh · ${unseen} new` : 'last 24h'}
         </span>
       </button>
-      {open && <StoryViewer slides={slides} onClose={() => setOpen(false)} />}
+      {open && <StoryViewer slides={slides} onClose={close} />}
     </>
   );
 }

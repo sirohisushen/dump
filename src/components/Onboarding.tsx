@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { RoughAnnotation } from 'rough-notation/lib/model';
 import { supabase } from '../lib/supabase';
 import { dicebearUrl, DICEBEAR_STYLES, randomAvatarSeed, setAvatarSpec } from '../lib/profile';
+import { applyTheme, getThemeId, THEMES } from '../lib/theme';
+import { haptic } from '../lib/haptics';
 import { ShakaMark } from './Logo';
 import {
   ScribbleArrow,
@@ -24,6 +26,7 @@ export function Onboarding() {
   const [faceStyle, setFaceStyle] = useState('adventurer');
   const [faceSeed, setFaceSeed] = useState(() => Math.random().toString(36).slice(2, 10));
   const faceSavedRef = useRef(false);
+  const [themeId, setThemeId] = useState(getThemeId);
 
   // Beat 1: hand-drawn circle around the REAL + button. Everything here is
   // fail-safe: if rough-notation can't load or the element isn't there,
@@ -170,6 +173,35 @@ export function Onboarding() {
               ))}
             </div>
           </div>
+        </div>
+      ),
+    },
+    {
+      title: 'pick your vibe',
+      copy: 'the whole app re-skins live. tap around — there\u2019s no wrong answer.',
+      visual: (
+        <div className="grid w-full max-w-80 grid-cols-2 gap-2 py-2">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => {
+                haptic.light();
+                setThemeId(t.id);
+                applyTheme(t.id);
+              }}
+              className={`no-select rounded-2xl p-3 text-left transition active:scale-95 ${
+                themeId === t.id ? 'bg-magenta/15 ring-2 ring-magenta' : 'bg-card ring-1 ring-line'
+              }`}
+            >
+              <span className="mb-2 flex gap-1">
+                <span className="size-4 rounded-full" style={{ background: t.swatch[0] }} />
+                <span className="size-4 rounded-full" style={{ background: t.swatch[1] }} />
+                <span className="size-4 rounded-full ring-1 ring-line" style={{ background: t.swatch[2] }} />
+              </span>
+              <span className="block text-xs font-black">{t.name}</span>
+              <span className="mt-0.5 block text-[0.6rem] leading-snug text-muted">{t.tagline}</span>
+            </button>
+          ))}
         </div>
       ),
     },
