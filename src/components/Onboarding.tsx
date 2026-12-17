@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoughAnnotation } from 'rough-notation/lib/model';
 import { supabase } from '../lib/supabase';
-import { dicebearUrl, DICEBEAR_STYLES, randomAvatarSeed, setAvatarSpec } from '../lib/profile';
+import { randomAvatarSeed, setAvatarSpec, type DiceSpec } from '../lib/profile';
 import { applyTheme, getThemeId, THEMES } from '../lib/theme';
 import { haptic } from '../lib/haptics';
+import { AvatarMaker } from './AvatarMaker';
 import { ShakaMark } from './Logo';
 import {
   ScribbleArrow,
@@ -23,8 +24,10 @@ export function Onboarding() {
   const [show, setShow] = useState(() => !localStorage.getItem(KEY));
   const [step, setStep] = useState(0);
   const annoRef = useRef<RoughAnnotation | null>(null);
-  const [faceStyle, setFaceStyle] = useState('adventurer');
-  const [faceSeed, setFaceSeed] = useState(() => Math.random().toString(36).slice(2, 10));
+  const [spec, setSpec] = useState<DiceSpec>(() => ({
+    style: 'adventurer',
+    seed: randomAvatarSeed(),
+  }));
   const faceSavedRef = useRef(false);
   const [themeId, setThemeId] = useState(getThemeId);
 
@@ -81,9 +84,7 @@ export function Onboarding() {
       faceSavedRef.current = true;
       supabase.auth
         .getUser()
-        .then(({ data }) =>
-          data.user ? setAvatarSpec(data.user.id, faceStyle, faceSeed) : null,
-        )
+        .then(({ data }) => (data.user ? setAvatarSpec(data.user.id, spec) : null))
         .catch(() => {});
     }
     setShow(false);
@@ -133,48 +134,9 @@ export function Onboarding() {
       ),
     },
     {
-      title: 'pick your face',
-      copy: 'that’s you in the group. shuffle until it feels right — or upload a real photo later in your profile.',
-      visual: (
-        <div className="relative grid place-items-center py-4">
-          <ScribbleBurst
-            className="absolute size-40 text-magenta/60"
-            style={{ animationDelay: '0.3s' }}
-          />
-          <img
-            src={dicebearUrl(faceStyle, faceSeed)}
-            alt="Your avatar"
-            className="row-in size-36 rounded-full border-2 border-line bg-card object-cover shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
-          />
-          <div className="mt-4 flex items-center gap-2">
-            <button
-              onClick={() => setFaceSeed(randomAvatarSeed())}
-              className="no-select rounded-full bg-magenta px-4 py-2 text-sm font-black text-white transition active:scale-95"
-            >
-              🎲 shuffle
-            </button>
-            <div className="flex gap-1.5">
-              {DICEBEAR_STYLES.slice(0, 4).map((style) => (
-                <button
-                  key={style.key}
-                  onClick={() => setFaceStyle(style.key)}
-                  aria-label={`${style.label} style`}
-                  className={`no-select rounded-full transition active:scale-95 ${
-                    faceStyle === style.key ? 'ring-2 ring-magenta' : ''
-                  }`}
-                >
-                  <img
-                    src={dicebearUrl(style.key, faceSeed)}
-                    alt=""
-                    loading="lazy"
-                    className="size-9 rounded-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      ),
+      title: 'make your face',
+      copy: 'build it exactly how you want — style, skin, hair, backdrop. or upload a real photo in your profile later.',
+      visual: <AvatarMaker spec={spec} onChange={setSpec} />,
     },
     {
       title: 'pick your vibe',

@@ -9,21 +9,16 @@ import { haptic } from '../lib/haptics';
 import {
   avatarUrl,
   dicebearUrl,
-  DICEBEAR_STYLES,
+  encodeDiceSpec,
   getProfile,
-  randomAvatarSeed,
+  parseDiceSpec,
   setAvatarSpec,
   updateDisplayName,
   uploadAvatar,
+  type DiceSpec,
   type Profile,
 } from '../lib/profile';
-
-/** Parse a `dicebear:<style>/<seed>` path, or null if not a dicebear spec. */
-function parseDicebear(path: string | null | undefined): { style: string; seed: string } | null {
-  if (!path || !path.startsWith('dicebear:')) return null;
-  const [style, seed] = path.slice('dicebear:'.length).split('/');
-  return style && seed ? { style, seed } : null;
-}
+import { AvatarMaker } from '../components/AvatarMaker';
 
 /** Your identity: avatar, name, stats, sign out. */
 export function Profile() {
@@ -35,8 +30,8 @@ export function Profile() {
   const [savingName, setSavingName] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [spec, setSpec] = useState<{ style: string; seed: string } | null>(null); // live dicebear pick
-  const [savedSpec, setSavedSpec] = useState<{ style: string; seed: string } | null>(null); // last saved pick
+  const [spec, setSpec] = useState<DiceSpec | null>(null); // live avatar-maker pick
+  const [savedSpec, setSavedSpec] = useState<DiceSpec | null>(null); // last saved pick
   const [savingAvatar, setSavingAvatar] = useState(false);
   const [themeId, setThemeId] = useState(getThemeId);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -51,8 +46,8 @@ export function Profile() {
       ]);
       setProfile(profile);
       setNameDraft(profile?.displayName ?? '');
-      const defaultSpec = { style: DICEBEAR_STYLES[0]?.key ?? 'adventurer', seed: data.user.id };
-      const current = parseDicebear(profile?.avatarPath);
+      const defaultSpec: DiceSpec = { style: 'adventurer', seed: data.user.id };
+      const current = parseDiceSpec(profile?.avatarPath);
       setSpec(current ?? defaultSpec);
       setSavedSpec(current ?? defaultSpec);
       const { count } = await supabase
@@ -95,7 +90,7 @@ export function Profile() {
     if (!user || !spec) return;
     setSavingAvatar(true);
     try {
-      const path = await setAvatarSpec(user.id, spec.style, spec.seed);
+      const path = await setAvatarSpec(user.id, spec);
       setProfile((p) => (p ? { ...p, avatarPath: path } : p));
       setSavedSpec(spec);
     } catch {
@@ -111,8 +106,9 @@ export function Profile() {
   }
 
   const uploadedUrl = avatarUrl(profile?.avatarPath ?? null);
-  const shownAvatar = uploadedUrl ?? (spec ? dicebearUrl(spec.style, spec.seed) : null);
-  const avatarDirty = !!spec && JSON.stringify(spec) !== JSON.stringify(savedSpec);
+  const shownAvatar = uploadedUrl ?? (spec ? dicebearUrl(spec.style, spec.seed, spec) : null);
+  const avatarDirty =
+    !!spec && !!savedSpec && encodeDiceSpec(spec) !== encodeDiceSpec(savedSpec);
 
   return (
     <div className="safe-top safe-bottom flex min-h-dvh flex-col px-6">
@@ -168,45 +164,15 @@ export function Profile() {
           </button>
         )}
 
-        {/* dicebear customizer */}
+        {/* avatar maker */}
         {spec && (
-          <div className="mt-5 w-full max-w-72 rounded-card border border-line bg-card p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted">
-                Pick your face
-              </p>
-              <button
-                onClick={() => setSpec({ ...spec, seed: randomAvatarSeed() })}
-                className="no-select flex items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-xs font-bold text-paper ring-1 ring-line transition active:scale-95"
-              >
-                🎲 Shuffle
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {DICEBEAR_STYLES.map((style) => (
-                <button
-                  key={style.key}
-                  onClick={() => setSpec({ ...spec, style: style.key })}
-                  className={`no-select flex flex-col items-center gap-1 rounded-2xl p-2 transition active:scale-95 ${
-                    spec.style === style.key ? 'bg-magenta/15 ring-2 ring-magenta' : 'bg-ink ring-1 ring-line'
-                  }`}
-                  aria-label={`${style.label} avatar style`}
-                >
-                  <img
-                    src={dicebearUrl(style.key, spec.seed)}
-                    alt=""
-                    loading="lazy"
-                    className="size-11 rounded-full object-cover"
-                  />
-                  <span className="text-[0.6rem] font-bold text-muted">{style.label}</span>
-                </button>
-              ))}
-            </div>
+          <div className="mt-5 flex w-full max-w-80 flex-col items-center">
+            <AvatarMaker spec={spec} onChange={setSpec} />
             {avatarDirty && (
               <button
                 onClick={saveAvatarSpec}
                 disabled={savingAvatar}
-                className="no-select mt-3 w-full rounded-2xl bg-magenta py-2.5 text-sm font-bold text-white transition active:scale-95 disabled:opacity-40"
+                className="no-select mt-3 w-full max-w-80 rounded-2xl bg-magenta py-2.5 text-sm font-bold text-white transition active:scale-95 disabled:opacity-40"
               >
                 {savingAvatar ? 'Saving…' : 'Save avatar'}
               </button>
