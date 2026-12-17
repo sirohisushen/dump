@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Home, Plus, User } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { isGuest, signUpWithGoogle } from '../lib/session';
+import { haptic } from '../lib/haptics';
 
 /**
  * Instagram-style persistent tab bar: Home / New dump / Profile.
@@ -26,7 +27,7 @@ export function BottomNav() {
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-ink/90 backdrop-blur-xl">
       <div className="safe-bottom mx-auto flex max-w-md items-center justify-around px-8 pt-2">
         <button
-          onClick={() => navigate('/')}
+          onClick={() => { haptic.light(); navigate('/'); }}
           aria-label="Home"
           className={`no-select grid w-16 justify-items-center gap-0.5 py-1 transition active:scale-90 ${
             tab === 'home' ? 'text-paper' : 'text-muted'
@@ -38,7 +39,7 @@ export function BottomNav() {
 
         <button
           data-onboard="new-dump"
-          onClick={() => (guest ? signUpWithGoogle().catch(() => {}) : navigate('/new'))}
+          onClick={() => { haptic.light(); guest ? signUpWithGoogle().catch(() => {}) : navigate('/new'); }}
           aria-label="New dump"
           className="no-select -mt-7 grid size-14 place-items-center rounded-full bg-magenta text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-90"
         >
@@ -46,7 +47,7 @@ export function BottomNav() {
         </button>
 
         <button
-          onClick={() => navigate('/profile')}
+          onClick={() => { haptic.light(); navigate('/profile'); }}
           aria-label="Profile"
           className={`no-select grid w-16 justify-items-center gap-0.5 py-1 transition active:scale-90 ${
             tab === 'profile' ? 'text-paper' : 'text-muted'
