@@ -124,7 +124,7 @@ function PickStage({
                 className="size-full object-cover"
               />
               {chosen && (
-                <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-magenta text-xs font-black text-white">
+                <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-magenta text-xs font-black text-on-accent">
                   {order}
                 </span>
               )}
@@ -137,7 +137,7 @@ function PickStage({
         <button
           onClick={onDone}
           disabled={picked.length < 2}
-          className="no-select w-full rounded-full bg-magenta py-3.5 text-base font-black text-white transition active:scale-[0.98] disabled:opacity-40"
+          className="no-select w-full rounded-full bg-magenta py-3.5 text-base font-black text-on-accent transition active:scale-[0.98] disabled:opacity-40"
         >
           {picked.length < 2 ? 'Pick at least 2' : 'Make it ✦'}
         </button>
@@ -269,7 +269,7 @@ function ComposeStage({
               onClick={() => onRatio(x.key)}
               className={`no-select rounded-full px-4 py-1.5 text-xs font-black transition active:scale-95 ${
                 ratio === x.key
-                  ? 'bg-magenta text-white'
+                  ? 'bg-magenta text-on-accent'
                   : 'border border-line bg-card text-muted'
               }`}
             >
@@ -288,7 +288,7 @@ function ComposeStage({
           <button
             onClick={share}
             disabled={loading}
-            className="no-select flex-1 rounded-full bg-magenta py-3.5 text-base font-black text-white transition active:scale-[0.98] disabled:opacity-40"
+            className="no-select flex-1 rounded-full bg-magenta py-3.5 text-base font-black text-on-accent transition active:scale-[0.98] disabled:opacity-40"
           >
             Share
           </button>

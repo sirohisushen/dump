@@ -19,7 +19,7 @@ export function Button({
 
   const styles =
     variant === 'primary'
-      ? 'bg-magenta text-white shadow-[0_12px_32px_rgba(255,30,86,0.34)] hover:bg-magenta-deep'
+      ? 'bg-magenta text-on-accent shadow-[0_12px_32px_rgba(255,30,86,0.34)] hover:bg-magenta-deep'
       : 'border border-line bg-card text-paper hover:bg-surface';
 
   return (

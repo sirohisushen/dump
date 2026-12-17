@@ -718,7 +718,7 @@ export function GroupGallery({
               style={{ animationDelay: `${Math.min(i * 35, 350)}ms` }}
             >
               {newIds.has(item.id) && (
-                <span className="absolute -top-1 left-2 z-[5] rounded-full bg-magenta px-1.5 py-0.5 text-[0.6rem] font-black tracking-wider text-white">
+                <span className="absolute -top-1 left-2 z-[5] rounded-full bg-magenta px-1.5 py-0.5 text-[0.6rem] font-black tracking-wider text-on-accent">
                   NEW
                 </span>
               )}
@@ -770,7 +770,7 @@ export function GroupGallery({
             }}
             disabled={uploading}
             aria-label="Add photos or videos"
-            className="no-select fixed right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
+            className="no-select fixed right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-on-accent shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
             style={{ bottom: 'calc(1.5rem + env(safe-area-inset-bottom))' }}
           >
             <Plus size={28} strokeWidth={2.5} />
@@ -835,7 +835,7 @@ export function GroupGallery({
                       <button
                         onClick={() => void copyValue(inviteUrl(group.id))}
                         aria-label="Copy invite link"
-                        className="no-select grid size-9 shrink-0 place-items-center rounded-full bg-magenta text-white transition active:scale-90"
+                        className="no-select grid size-9 shrink-0 place-items-center rounded-full bg-magenta text-on-accent transition active:scale-90"
                       >
                         {copied ? <Check size={15} strokeWidth={3} /> : <Copy size={15} strokeWidth={2.5} />}
                       </button>
@@ -953,7 +953,7 @@ export function GroupGallery({
             <button
               type="submit"
               disabled={!nameDraft.trim() || nameBusy}
-              className="no-select mt-3 w-full rounded-full bg-magenta py-3 text-sm font-black text-white transition active:scale-[0.98] disabled:opacity-40"
+              className="no-select mt-3 w-full rounded-full bg-magenta py-3 text-sm font-black text-on-accent transition active:scale-[0.98] disabled:opacity-40"
             >
               {nameBusy ? 'saving…' : `dump it${pendingFiles.current?.length ? ` (${pendingFiles.current.length})` : ''}`}
             </button>
@@ -1519,7 +1519,7 @@ function Viewer({
           <button
             onClick={() => downloadMedia(item).catch(() => setError('Could not download.'))}
             disabled={busy}
-            className="no-select flex items-center gap-1 rounded-full bg-magenta px-3.5 py-1.5 text-sm font-bold text-white disabled:opacity-50"
+            className="no-select flex items-center gap-1 rounded-full bg-magenta px-3.5 py-1.5 text-sm font-bold text-on-accent disabled:opacity-50"
           >
             <Download size={16} strokeWidth={2.5} />
             Save
@@ -1609,7 +1609,7 @@ function Viewer({
             <button
               type="submit"
               disabled={captionBusy}
-              className="no-select grid size-9 shrink-0 place-items-center rounded-full bg-magenta text-white transition active:scale-90 disabled:opacity-40"
+              className="no-select grid size-9 shrink-0 place-items-center rounded-full bg-magenta text-on-accent transition active:scale-90 disabled:opacity-40"
               aria-label="Save caption"
             >
               <ArrowUp size={16} strokeWidth={2.5} />
@@ -1754,7 +1754,7 @@ function Viewer({
           <button
             type="submit"
             disabled={!draft.trim()}
-            className="no-select grid size-10 shrink-0 place-items-center rounded-full bg-magenta text-white transition active:scale-90 disabled:opacity-40"
+            className="no-select grid size-10 shrink-0 place-items-center rounded-full bg-magenta text-on-accent transition active:scale-90 disabled:opacity-40"
             aria-label="Send comment"
           >
             <ArrowUp size={18} strokeWidth={2.5} />

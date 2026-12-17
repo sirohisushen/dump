@@ -41,7 +41,7 @@ export function BottomNav() {
           data-onboard="new-dump"
           onClick={() => { haptic.light(); guest ? signUpWithGoogle().catch(() => {}) : navigate('/new'); }}
           aria-label="New dump"
-          className="no-select -mt-7 grid size-14 place-items-center rounded-full bg-magenta text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-90"
+          className="no-select -mt-7 grid size-14 place-items-center rounded-full bg-magenta text-on-accent shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-90"
         >
           <Plus size={28} strokeWidth={2.5} />
         </button>

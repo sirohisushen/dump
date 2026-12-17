@@ -114,7 +114,7 @@ export function InstallGuideSheet({ onClose }: { onClose: () => void }) {
           </div>
           <button
             onClick={onClose}
-            className="no-select mt-3 w-full rounded-full bg-magenta py-3 text-sm font-black text-white transition active:scale-95"
+            className="no-select mt-3 w-full rounded-full bg-magenta py-3 text-sm font-black text-on-accent transition active:scale-95"
           >
             got it
           </button>

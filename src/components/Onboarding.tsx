@@ -113,7 +113,7 @@ export function Onboarding() {
           <ScribbleCircle className="absolute size-56 text-magenta" style={{ animationDelay: '0.4s' }} />
           <div className="relative z-10 flex items-center gap-2 rounded-full border border-line bg-card px-5 py-3 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
             <span className="text-sm font-bold text-paper/80">dump.app/g/xk2b</span>
-            <span className="rounded-full bg-magenta px-2 py-0.5 text-[0.6rem] font-black text-white">
+            <span className="rounded-full bg-magenta px-2 py-0.5 text-[0.6rem] font-black text-on-accent">
               copy
             </span>
           </div>
@@ -121,7 +121,7 @@ export function Onboarding() {
             {['S', 'J', 'M'].map((c) => (
               <span
                 key={c}
-                className="grid size-9 place-items-center rounded-full border-2 border-ink bg-magenta text-xs font-black text-white"
+                className="grid size-9 place-items-center rounded-full border-2 border-ink bg-magenta text-xs font-black text-on-accent"
               >
                 {c}
               </span>
@@ -208,16 +208,24 @@ export function Onboarding() {
         skip
       </button>
 
-      <main key={step} className="page-in flex flex-1 flex-col items-center justify-center gap-2 text-center">
-        {beat.visual}
-        <h2 className="relative mt-6 text-3xl font-black tracking-tight">
-          {beat.title}
-          <ScribbleUnderline
-            className="absolute -bottom-3 left-1/2 h-4 w-32 -translate-x-1/2 text-magenta"
-            style={{ animationDelay: '0.3s' }}
-          />
-        </h2>
-        <p className="mt-5 max-w-72 text-[0.95rem] leading-relaxed text-muted">{beat.copy}</p>
+      {/* scroll container: tall beats (avatar maker) scroll here, never the
+          page behind. min-h-0 keeps the next button on-screen; m-auto
+          centers when there's room and stays reachable when overflowing. */}
+      <main
+        key={step}
+        className="page-in flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain text-center"
+      >
+        <div className="m-auto flex w-full flex-col items-center gap-2 px-1 py-4">
+          {beat.visual}
+          <h2 className="relative mt-6 text-3xl font-black tracking-tight">
+            {beat.title}
+            <ScribbleUnderline
+              className="absolute -bottom-3 left-1/2 h-4 w-32 -translate-x-1/2 text-magenta"
+              style={{ animationDelay: '0.3s' }}
+            />
+          </h2>
+          <p className="mt-5 max-w-72 text-[0.95rem] leading-relaxed text-muted">{beat.copy}</p>
+        </div>
       </main>
 
       <div className="safe-bottom flex flex-col items-center gap-5 pb-6">
@@ -233,7 +241,7 @@ export function Onboarding() {
         </div>
         <button
           onClick={() => (last ? done() : setStep((s) => s + 1))}
-          className="no-select w-full max-w-sm rounded-full bg-magenta py-3.5 text-base font-black text-white transition active:scale-[0.98]"
+          className="no-select w-full max-w-sm rounded-full bg-magenta py-3.5 text-base font-black text-on-accent transition active:scale-[0.98]"
         >
           {last ? "got it, let's dump 🤙" : 'next'}
         </button>

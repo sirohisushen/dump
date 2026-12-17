@@ -60,7 +60,7 @@ export function Review() {
 
         {state === 'sent' ? (
           <div className="mt-10 flex flex-col items-center gap-3 text-center">
-            <span className="grid size-16 place-items-center rounded-full bg-magenta text-3xl text-white">
+            <span className="grid size-16 place-items-center rounded-full bg-magenta text-3xl text-on-accent">
               <Check size={30} strokeWidth={3} />
             </span>
             <p className="text-lg font-black">got it 🤙</p>
@@ -81,7 +81,7 @@ export function Review() {
                   onClick={() => setKind(k.key)}
                   className={`no-select rounded-full px-4 py-1.5 text-xs font-black transition active:scale-95 ${
                     kind === k.key
-                      ? 'bg-magenta text-white'
+                      ? 'bg-magenta text-on-accent'
                       : 'border border-line bg-card text-muted'
                   }`}
                 >
@@ -119,7 +119,7 @@ export function Review() {
             <button
               onClick={() => void send()}
               disabled={!body.trim() || state === 'sending'}
-              className="no-select mt-3 w-full rounded-full bg-magenta py-3.5 text-base font-black text-white transition active:scale-[0.98] disabled:opacity-40"
+              className="no-select mt-3 w-full rounded-full bg-magenta py-3.5 text-base font-black text-on-accent transition active:scale-[0.98] disabled:opacity-40"
             >
               {state === 'sending' ? 'sending…' : 'send it 🤙'}
             </button>

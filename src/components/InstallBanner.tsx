@@ -74,7 +74,7 @@ export function InstallBanner() {
         {!ios && (
           <button
             onClick={install}
-            className="no-select shrink-0 rounded-full bg-magenta px-3.5 py-1.5 text-xs font-black text-white transition active:scale-95"
+            className="no-select shrink-0 rounded-full bg-magenta px-3.5 py-1.5 text-xs font-black text-on-accent transition active:scale-95"
           >
             Install
           </button>
@@ -82,7 +82,7 @@ export function InstallBanner() {
         {ios && (
           <button
             onClick={() => setSheet(true)}
-            className="no-select shrink-0 rounded-full bg-magenta px-3.5 py-1.5 text-xs font-black text-white transition active:scale-95"
+            className="no-select shrink-0 rounded-full bg-magenta px-3.5 py-1.5 text-xs font-black text-on-accent transition active:scale-95"
           >
             How?
           </button>

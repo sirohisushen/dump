@@ -146,7 +146,7 @@ export function AvatarMaker({
                 patch({ [key]: !on });
               }}
               className={`no-select flex-1 rounded-full px-3 py-2 text-xs font-bold transition active:scale-95 ${
-                on ? 'bg-magenta text-white' : 'bg-ink text-muted ring-1 ring-line'
+                on ? 'bg-magenta text-on-accent' : 'bg-ink text-muted ring-1 ring-line'
               }`}
             >
               {label}

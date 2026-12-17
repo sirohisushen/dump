@@ -1,29 +1,33 @@
-# make-icons.ps1 - generate all app icons + logo assets from the final logo.
-# Source: scripts/final-logo.png (1024x1024, the hand-drawn bin + DUMP mark).
+# make-icons.ps1 - generate all app icons + favicon from the coded "d." mark
+# (the logo in "code (3).html": Inter Black "d" + dot on an accent squircle,
+# 22.5% radius, mark at 72% of the tile). Drawn with GDI+; uses Segoe UI Black
+# as the closest rasterized stand-in for Inter Black (Inter is not installed
+# on this machine).
 # Outputs to public/:
-#   icon-192.png / icon-512.png          rounded "any" PWA icons (full logo)
+#   icon-192.png / icon-512.png          rounded "any" PWA icons
 #   icon-maskable-192/512.png            full-bleed maskable icons
 #   apple-touch-icon.png                 180px full-bleed (iOS rounds it itself)
-#   favicon.png                          48px, full logo
-#   logo.png                             512px full logo (all in-app uses)
+#   favicon.png                          48px
 param([string]$OutDir = "public")
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
-$srcPath = Join-Path $PSScriptRoot 'final-logo.png'
-$src = [System.Drawing.Image]::FromFile($srcPath)
-Write-Host "source: $($src.Width)x$($src.Height)"
+$accent = [System.Drawing.Color]::FromArgb(255, 0xFF, 0x1E, 0x56)
+$fg     = [System.Drawing.Color]::FromArgb(255, 0x11, 0x11, 0x11)
+$accentBrush = New-Object System.Drawing.SolidBrush($accent)
+$fgBrush     = New-Object System.Drawing.SolidBrush($fg)
+$fmt = [System.Drawing.StringFormat]::GenericTypographic
 
-function Convert-Icon([System.Drawing.Rectangle]$srcRect, [int]$size, [double]$roundFraction, [string]$outPath) {
+function New-Icon([int]$size, [bool]$rounded, [string]$outPath) {
   $bmp = New-Object System.Drawing.Bitmap($size, $size)
   $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-  $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
-  $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-  if ($roundFraction -gt 0) {
-    # rounded-rect clip, matching the old icon.svg rx=140/512 look
-    $r = $size * $roundFraction
+  $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+
+  # accent squircle, 22.5% corner radius when rounded
+  if ($rounded) {
+    $r = $size * 0.225
     $path = New-Object System.Drawing.Drawing2D.GraphicsPath
     $d = 2 * $r
     $path.AddArc(0, 0, $d, $d, 180, 90)
@@ -31,28 +35,45 @@ function Convert-Icon([System.Drawing.Rectangle]$srcRect, [int]$size, [double]$r
     $path.AddArc($size - $d, $size - $d, $d, $d, 0, 90)
     $path.AddArc(0, $size - $d, $d, $d, 90, 90)
     $path.CloseFigure()
-    $g.SetClip($path)
+    $g.FillPath($accentBrush, $path)
+    $path.Dispose()
+  } else {
+    $g.FillRectangle($accentBrush, 0, 0, $size, $size)
   }
-  $dest = New-Object System.Drawing.Rectangle(0, 0, $size, $size)
-  $g.DrawImage($src, $dest, $srcRect, [System.Drawing.GraphicsUnit]::Pixel)
+
+  # the mark occupies 72% of the tile, centered — code3 coordinates
+  # (viewBox 120: text baseline x=52 y=92 size 96, dot cx=92 cy=83 r=10.5,
+  # offset 16.8 and scaled by 0.72)
+  $s = $size / 120.0
+  $em = 96 * 0.72 * $s
+  $font = New-Object System.Drawing.Font('Segoe UI Black', $em, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+  $textW = $g.MeasureString('d', $font, [System.Drawing.PointF]::Empty, $fmt).Width
+  $ascent = $font.FontFamily.GetCellAscent($font.Style) * $em / $font.FontFamily.GetEmHeight($font.Style)
+  $baselineX = (16.8 + 52 * 0.72) * $s
+  $baselineY = (16.8 + 92 * 0.72) * $s
+  $g.DrawString('d', $font, $fgBrush, ($baselineX - $textW / 2), ($baselineY - $ascent), $fmt)
+  $font.Dispose()
+
+  $dotR = 10.5 * 0.72 * $s
+  $g.FillEllipse($fgBrush,
+    ((16.8 + 92 * 0.72) * $s - $dotR), ((16.8 + 83 * 0.72) * $s - $dotR),
+    2 * $dotR, 2 * $dotR)
+
   $g.Dispose()
   $bmp.Save($outPath, [System.Drawing.Imaging.ImageFormat]::Png)
   $bmp.Dispose()
   Write-Host "wrote $outPath ($size x $size)"
 }
 
-$full = New-Object System.Drawing.Rectangle(0, 0, $src.Width, $src.Height)
+if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir | Out-Null }
 
 # PWA "any" icons: rounded corners
-Convert-Icon $full 192 0.2734 (Join-Path $OutDir 'icon-192.png')
-Convert-Icon $full 512 0.2734 (Join-Path $OutDir 'icon-512.png')
+New-Icon 192 $true  (Join-Path $OutDir 'icon-192.png')
+New-Icon 512 $true  (Join-Path $OutDir 'icon-512.png')
 # Maskable + iOS: full-bleed, launcher/OS applies its own mask
-Convert-Icon $full 192 0 (Join-Path $OutDir 'icon-maskable-192.png')
-Convert-Icon $full 512 0 (Join-Path $OutDir 'icon-maskable-512.png')
-Convert-Icon $full 180 0 (Join-Path $OutDir 'apple-touch-icon.png')
-# Badge + favicon (full logo, no crops anywhere)
-Convert-Icon $full 48 0 (Join-Path $OutDir 'favicon.png')
-# Full logo for every in-app use
-Convert-Icon $full 512 0 (Join-Path $OutDir 'logo.png')
-
-$src.Dispose()
+# (mark is centered well inside the 80% safe zone)
+New-Icon 192 $false (Join-Path $OutDir 'icon-maskable-192.png')
+New-Icon 512 $false (Join-Path $OutDir 'icon-maskable-512.png')
+New-Icon 180 $false (Join-Path $OutDir 'apple-touch-icon.png')
+# Favicon
+New-Icon 48  $false (Join-Path $OutDir 'favicon.png')

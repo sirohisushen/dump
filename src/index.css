@@ -11,6 +11,7 @@
   --color-coral: #ff4d6d;
   --color-blush: #ff8fa3;
   --color-magenta-tint: rgba(255, 30, 86, 0.14);
+  --color-on-accent: #ffffff; /* text/icons on accent buttons — themes override */
 
   /* Surfaces */
   --color-ink: #09080a; /* app background */
@@ -35,105 +36,98 @@ html {
    every look redefines the full token set; utilities read the vars
    so the whole app re-skins instantly. */
 
-[data-theme='sunset'] {
-  --color-magenta: #ff7a3d;
-  --color-magenta-deep: #e85d1f;
-  --color-coral: #ff9d5c;
-  --color-blush: #ffc09e;
-  --color-magenta-tint: rgba(255, 122, 61, 0.15);
-  --color-ink: #160d07;
-  --color-surface: #1f130b;
-  --color-card: #2a1a0f;
-  --color-line: rgba(255, 214, 178, 0.11);
-  --color-paper: #fdf3e7;
-  --color-muted: #b39b86;
+[data-theme='acid'] {
+  --color-magenta: #ccff00;
+  --color-magenta-deep: #b3e600;
+  --color-coral: #e0ff66;
+  --color-blush: #f0ffb8;
+  --color-magenta-tint: rgba(204, 255, 0, 0.12);
+  --color-on-accent: #111111;
+  --color-ink: #0c0c0e;
+  --color-surface: #151518;
+  --color-card: #1c1c21;
+  --color-line: rgba(230, 255, 150, 0.1);
+  --color-paper: #f4f4f6;
+  --color-muted: #8e8e98;
 }
 
-[data-theme='polaroid'] {
+[data-theme='signal'] {
+  --color-magenta: #ff4d00;
+  --color-magenta-deep: #e64500;
+  --color-coral: #ff7a33;
+  --color-blush: #ffa666;
+  --color-magenta-tint: rgba(255, 77, 0, 0.13);
+  --color-on-accent: #ffffff;
+  --color-ink: #0c0c0e;
+  --color-surface: #161110;
+  --color-card: #1e1715;
+  --color-line: rgba(255, 170, 120, 0.11);
+  --color-paper: #fdf2ec;
+  --color-muted: #a18b80;
+}
+
+[data-theme='cobalt'] {
   color-scheme: light;
-  --color-magenta: #e63946;
-  --color-magenta-deep: #c22633;
-  --color-coral: #f07a68;
-  --color-blush: #f4a69b;
-  --color-magenta-tint: rgba(230, 57, 70, 0.12);
-  --color-ink: #f7f3ea;
-  --color-surface: #efe9dc;
-  --color-card: #fffdf8;
-  --color-line: rgba(60, 45, 30, 0.14);
-  --color-paper: #2b2118;
-  --color-muted: #8c7d6b;
+  --color-magenta: #3b82f6;
+  --color-magenta-deep: #2563eb;
+  --color-coral: #6ea3f8;
+  --color-blush: #aecbf9;
+  --color-magenta-tint: rgba(59, 130, 246, 0.12);
+  --color-on-accent: #ffffff;
+  --color-ink: #f2f5fb;
+  --color-surface: #e8edf7;
+  --color-card: #ffffff;
+  --color-line: rgba(30, 58, 138, 0.14);
+  --color-paper: #0f1c33;
+  --color-muted: #66759b;
 }
 
-[data-theme='bubblegum'] {
+[data-theme='ultraviolet'] {
   color-scheme: light;
-  --color-magenta: #ff4d94;
-  --color-magenta-deep: #e83a80;
-  --color-coral: #ff7ab0;
-  --color-blush: #ffb3d2;
-  --color-magenta-tint: rgba(255, 77, 148, 0.13);
-  --color-ink: #fff0f5;
-  --color-surface: #ffe4ee;
-  --color-card: #fff8fb;
-  --color-line: rgba(150, 40, 90, 0.14);
-  --color-paper: #3d1128;
-  --color-muted: #b07a95;
+  --color-magenta: #7c3aed;
+  --color-magenta-deep: #6d28d9;
+  --color-coral: #a684f2;
+  --color-blush: #cdb8f8;
+  --color-magenta-tint: rgba(124, 58, 237, 0.11);
+  --color-on-accent: #ffffff;
+  --color-ink: #f7f5fc;
+  --color-surface: #ede8f8;
+  --color-card: #ffffff;
+  --color-line: rgba(76, 29, 149, 0.14);
+  --color-paper: #1c1130;
+  --color-muted: #7b6c96;
 }
 
-[data-theme='midnight'] {
-  --color-magenta: #5ea8ff;
-  --color-magenta-deep: #3d8bef;
-  --color-coral: #8fc3ff;
-  --color-blush: #bcdcff;
-  --color-magenta-tint: rgba(94, 168, 255, 0.15);
-  --color-ink: #070b14;
-  --color-surface: #0d1422;
-  --color-card: #131c30;
-  --color-line: rgba(180, 210, 255, 0.11);
-  --color-paper: #eef4ff;
-  --color-muted: #8496b3;
-}
-
-[data-theme='vapor'] {
-  --color-magenta: #c084fc;
-  --color-magenta-deep: #a855f7;
-  --color-coral: #e0aaff;
-  --color-blush: #67e8f9;
-  --color-magenta-tint: rgba(192, 132, 252, 0.15);
-  --color-ink: #0d0a16;
-  --color-surface: #151024;
-  --color-card: #1d1532;
-  --color-line: rgba(224, 170, 255, 0.12);
-  --color-paper: #f5efff;
-  --color-muted: #a08cb8;
-}
-
-[data-theme='matrix'] {
-  --color-magenta: #22ff88;
-  --color-magenta-deep: #0fdf6e;
-  --color-coral: #7dffb8;
-  --color-blush: #baffd6;
-  --color-magenta-tint: rgba(34, 255, 136, 0.12);
-  --color-ink: #050805;
-  --color-surface: #0a110a;
-  --color-card: #0f1a0f;
-  --color-line: rgba(125, 255, 184, 0.13);
-  --color-paper: #d8ffe8;
-  --color-muted: #6f9f82;
+[data-theme='mono'] {
+  --color-magenta: #f4f4f6;
+  --color-magenta-deep: #d4d4da;
+  --color-coral: #ffffff;
+  --color-blush: #c9c9d0;
+  --color-magenta-tint: rgba(255, 255, 255, 0.1);
+  --color-on-accent: #111111;
+  --color-ink: #0c0c0e;
+  --color-surface: #151518;
+  --color-card: #1c1c21;
+  --color-line: rgba(255, 255, 255, 0.12);
+  --color-paper: #f4f4f6;
+  --color-muted: #8e8e98;
   --font-sans: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-[data-theme='lagoon'] {
-  --color-magenta: #2dd4bf;
-  --color-magenta-deep: #14b8a6;
-  --color-coral: #5eead4;
-  --color-blush: #99f6e4;
-  --color-magenta-tint: rgba(45, 212, 191, 0.14);
-  --color-ink: #04110f;
-  --color-surface: #0a1c19;
-  --color-card: #0f2622;
-  --color-line: rgba(153, 246, 228, 0.12);
-  --color-paper: #eafff9;
-  --color-muted: #7fa39a;
+[data-theme='espresso'] {
+  color-scheme: light;
+  --color-magenta: #1a1412;
+  --color-magenta-deep: #0f0b0a;
+  --color-coral: #6b4a35;
+  --color-blush: #c9a98c;
+  --color-magenta-tint: rgba(26, 20, 18, 0.1);
+  --color-on-accent: #f5e6d3;
+  --color-ink: #f5e6d3;
+  --color-surface: #ece0cf;
+  --color-card: #fffbf4;
+  --color-line: rgba(60, 40, 25, 0.16);
+  --color-paper: #1a1412;
+  --color-muted: #8a7663;
 }
 
 

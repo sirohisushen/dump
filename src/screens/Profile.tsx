@@ -157,7 +157,7 @@ export function Profile() {
             />
           ) : (
             <span
-              className={`grid size-28 place-items-center rounded-full bg-magenta text-3xl font-black text-white transition ${
+              className={`grid size-28 place-items-center rounded-full bg-magenta text-3xl font-black text-on-accent transition ${
                 uploading ? 'opacity-50' : ''
               }`}
             >
@@ -192,7 +192,7 @@ export function Profile() {
               <button
                 onClick={saveAvatarSpec}
                 disabled={savingAvatar}
-                className="no-select mt-3 w-full max-w-80 rounded-2xl bg-magenta py-2.5 text-sm font-bold text-white transition active:scale-95 disabled:opacity-40"
+                className="no-select mt-3 w-full max-w-80 rounded-2xl bg-magenta py-2.5 text-sm font-bold text-on-accent transition active:scale-95 disabled:opacity-40"
               >
                 {savingAvatar ? 'Saving…' : 'Save avatar'}
               </button>
@@ -244,7 +244,7 @@ export function Profile() {
             <button
               onClick={saveName}
               disabled={savingName || !nameDraft.trim()}
-              className="no-select rounded-2xl bg-magenta px-4 text-sm font-bold text-white transition active:scale-95 disabled:opacity-40"
+              className="no-select rounded-2xl bg-magenta px-4 text-sm font-bold text-on-accent transition active:scale-95 disabled:opacity-40"
             >
               {savingName ? '…' : 'Save'}
             </button>

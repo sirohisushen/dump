@@ -32,7 +32,7 @@ const SPOTS = [
 // random die-cut colorways per load
 const COLORWAYS = [
   'bg-paper text-ink',
-  'bg-magenta text-white',
+  'bg-magenta text-on-accent',
   'bg-coral text-white',
   'bg-blush text-ink',
   'bg-white text-ink',

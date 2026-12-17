@@ -107,7 +107,7 @@ export function Auth() {
         <button
           onClick={() => void phoneSignIn()}
           disabled={busy || !phoneOk || !nameOk}
-          className="no-select w-full rounded-full bg-magenta py-3.5 text-base font-black text-white transition active:scale-[0.98] disabled:opacity-40"
+          className="no-select w-full rounded-full bg-magenta py-3.5 text-base font-black text-on-accent transition active:scale-[0.98] disabled:opacity-40"
         >
           {busy ? 'getting you in…' : 'start dumping →'}
         </button>

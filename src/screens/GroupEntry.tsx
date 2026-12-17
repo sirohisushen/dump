@@ -199,7 +199,7 @@ function PinScreen({ group, onJoin }: { group: GroupDetail; onJoin: (pin: string
       </header>
 
       <main className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
-        <div className="grid size-20 place-items-center rounded-[1.5rem] bg-magenta text-3xl font-black text-white">
+        <div className="grid size-20 place-items-center rounded-[1.5rem] bg-magenta text-3xl font-black text-on-accent">
           {group.name.charAt(0).toUpperCase()}
         </div>
         <div className="space-y-1">

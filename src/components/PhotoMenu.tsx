@@ -80,7 +80,7 @@ export function PhotoMenu({
               void downloadMedia(item);
               onClose();
             }}
-            className="rounded-2xl bg-magenta py-2.5 text-sm font-bold text-white transition active:scale-95"
+            className="rounded-2xl bg-magenta py-2.5 text-sm font-bold text-on-accent transition active:scale-95"
           >
             Download
           </button>

@@ -22,53 +22,46 @@ export const THEMES: Theme[] = [
     dark: true,
   },
   {
-    id: 'sunset',
-    name: 'golden hour',
-    tagline: 'warm dusk, tangerine skies.',
-    swatch: ['#160d07', '#241610', '#ff7a3d'],
+    id: 'acid',
+    name: 'acid',
+    tagline: 'radioactive lime on charcoal.',
+    swatch: ['#0c0c0e', '#17171b', '#ccff00'],
     dark: true,
   },
   {
-    id: 'polaroid',
-    name: 'polaroid',
-    tagline: 'daylight film. cream paper, retro red.',
-    swatch: ['#f7f3ea', '#fffdf8', '#e63946'],
+    id: 'signal',
+    name: 'signal',
+    tagline: 'hi-vis orange, pure black.',
+    swatch: ['#0c0c0e', '#181210', '#ff4d00'],
+    dark: true,
+  },
+  {
+    id: 'cobalt',
+    name: 'cobalt',
+    tagline: 'clean white, electric blue.',
+    swatch: ['#f2f5fb', '#ffffff', '#3b82f6'],
     dark: false,
   },
   {
-    id: 'bubblegum',
-    name: 'bubblegum',
-    tagline: 'soft pink, zero chill.',
-    swatch: ['#fff0f5', '#fff8fb', '#ff4d94'],
+    id: 'ultraviolet',
+    name: 'ultraviolet',
+    tagline: 'deep violet on paper white.',
+    swatch: ['#f7f5fc', '#ffffff', '#7c3aed'],
     dark: false,
   },
   {
-    id: 'midnight',
-    name: 'midnight',
-    tagline: 'deep navy, ice-blue glow.',
-    swatch: ['#070b14', '#0e1524', '#5ea8ff'],
+    id: 'mono',
+    name: 'monochrome',
+    tagline: 'just black and white. focus.',
+    swatch: ['#0c0c0e', '#17171b', '#f4f4f6'],
     dark: true,
   },
   {
-    id: 'vapor',
-    name: 'vapor',
-    tagline: 'late-night arcade. purple haze.',
-    swatch: ['#0d0a16', '#161024', '#c084fc'],
-    dark: true,
-  },
-  {
-    id: 'matrix',
-    name: 'terminal',
-    tagline: 'green on black. hacker mode.',
-    swatch: ['#050805', '#0b120b', '#22ff88'],
-    dark: true,
-  },
-  {
-    id: 'lagoon',
-    name: 'lagoon',
-    tagline: 'tropical teal. clear water at night.',
-    swatch: ['#04110f', '#0f2622', '#2dd4bf'],
-    dark: true,
+    id: 'espresso',
+    name: 'espresso',
+    tagline: 'warm cream, dark roast.',
+    swatch: ['#f5e6d3', '#fffbf4', '#1a1412'],
+    dark: false,
   },
 ];
 
@@ -76,7 +69,9 @@ const KEY = 'dump:theme';
 export const DEFAULT_THEME = 'shaka';
 
 export function getThemeId(): string {
-  return localStorage.getItem(KEY) ?? DEFAULT_THEME;
+  const saved = localStorage.getItem(KEY);
+  // fall back to the default when a saved theme was removed in an update
+  return saved && THEMES.some((t) => t.id === saved) ? saved : DEFAULT_THEME;
 }
 
 export function getTheme(): Theme {

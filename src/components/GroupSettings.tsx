@@ -141,7 +141,7 @@ export function GroupSettings({
 
       {/* identity tile */}
       <div className="flex flex-col items-center px-6 pb-5 pt-7">
-        <div className="no-select grid size-20 place-items-center rounded-3xl bg-magenta text-3xl font-black text-white shadow-[0_16px_40px_rgba(255,30,86,0.35)]">
+        <div className="no-select grid size-20 place-items-center rounded-3xl bg-magenta text-3xl font-black text-on-accent shadow-[0_16px_40px_rgba(255,30,86,0.35)]">
           {name.charAt(0).toUpperCase()}
         </div>
         <p className="mt-3 max-w-xs text-center text-lg font-black tracking-tight">{name}</p>
@@ -175,7 +175,7 @@ export function GroupSettings({
             <button
               type="submit"
               disabled={busy || !nameDraft.trim()}
-              className="no-select grid size-9 shrink-0 place-items-center rounded-full bg-magenta text-white transition active:scale-90 disabled:opacity-40"
+              className="no-select grid size-9 shrink-0 place-items-center rounded-full bg-magenta text-on-accent transition active:scale-90 disabled:opacity-40"
               aria-label="Save name"
             >
               <Check size={15} strokeWidth={3} />
@@ -237,7 +237,7 @@ export function GroupSettings({
             <button
               type="submit"
               disabled={!/^\d{4}$/.test(pinDraft.trim()) || busy}
-              className="no-select grid size-9 shrink-0 place-items-center rounded-full bg-magenta text-white transition active:scale-90 disabled:opacity-40"
+              className="no-select grid size-9 shrink-0 place-items-center rounded-full bg-magenta text-on-accent transition active:scale-90 disabled:opacity-40"
               aria-label="Save PIN"
             >
               <Check size={15} strokeWidth={3} />

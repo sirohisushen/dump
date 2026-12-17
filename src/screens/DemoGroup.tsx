@@ -281,7 +281,7 @@ export function DemoGroup() {
               href={`/demo/${open.file}`}
               download={`dump-${open.file}`}
               aria-label="Download full resolution"
-              className="no-select grid size-10 place-items-center rounded-full bg-magenta text-white transition active:scale-90"
+              className="no-select grid size-10 place-items-center rounded-full bg-magenta text-on-accent transition active:scale-90"
             >
               <Download size={17} strokeWidth={2.5} />
             </a>
