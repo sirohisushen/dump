@@ -8,6 +8,7 @@ import { avatarFor, getProfile, type Profile } from '../lib/profile';
 import { thumbUrl, posterUrl, type MediaItem } from '../lib/media';
 import { isGuest } from '../lib/session';
 import { Play } from 'lucide-react';
+import { HomeStoryBubble, type StorySlide } from '../components/Stories';
 import { Logo } from '../components/Logo';
 import { Onboarding } from '../components/Onboarding';
 import { DemoTile } from './DemoGroup';
@@ -75,6 +76,7 @@ type HomeData = {
   profile: Profile | null;
   groups: GroupSummary[];
   tiles: Record<string, Tile>;
+  slides: StorySlide[];
   roll: number; // random per fetch — drives tilt/spot/colorway
 };
 
@@ -101,10 +103,14 @@ async function fetchHomeData(user: User): Promise<HomeData> {
   ]);
 
   const tiles: Record<string, Tile> = {};
+  // hoisted so the stories pass below can reuse the same fetch
+  let mediaRows: // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    | any[]
+    | null = null;
   if (groups.length > 0) {
     const ids = groups.map((g) => g.id);
 
-    const [{ data: mediaRows }, { data: reactionRows }] = await Promise.all([
+    const [{ data: mr }, { data: reactionRows }] = await Promise.all([
       supabase
         .from('media')
         .select('id, group_id, owner_id, path, poster_path, kind, width, height, created_at')
@@ -116,6 +122,7 @@ async function fetchHomeData(user: User): Promise<HomeData> {
         .select('emoji, media!inner(group_id)')
         .in('media.group_id', ids),
     ]);
+    mediaRows = mr;
 
     type Agg = {
       items: MediaItem[];
@@ -226,7 +233,67 @@ async function fetchHomeData(user: User): Promise<HomeData> {
     }
   }
 
-  return { profile, groups, tiles, roll: Math.floor(Math.random() * 997) };
+  // stories: everything dumped in your groups in the last 24h, newest first
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  const recentRows = (mediaRows ?? [])
+    .filter((r) => new Date(r.created_at as string).getTime() >= cutoff)
+    .slice(0, 30);
+  let slides: StorySlide[] = [];
+  if (recentRows.length > 0) {
+    const recentOwnerIds = [...new Set(recentRows.map((r) => r.owner_id as string))];
+    const [{ data: recentProfiles }, { data: recentReactions }] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('id, display_name, avatar_path')
+        .in('id', recentOwnerIds),
+      supabase
+        .from('reactions')
+        .select('media_id, emoji')
+        .in('media_id', recentRows.map((r) => r.id as string)),
+    ]);
+    const profById = new Map(
+      (recentProfiles ?? []).map((p) => [
+        p.id as string,
+        { name: p.display_name as string, avatar: (p.avatar_path as string | null) ?? null },
+      ]),
+    );
+    const countsByMedia = new Map<string, Map<string, number>>();
+    for (const r of recentReactions ?? []) {
+      const m = countsByMedia.get(r.media_id as string) ?? new Map<string, number>();
+      m.set(r.emoji as string, (m.get(r.emoji as string) ?? 0) + 1);
+      countsByMedia.set(r.media_id as string, m);
+    }
+    const groupNameById = new Map(groups.map((g) => [g.id, g.name]));
+    slides = recentRows.map((row) => {
+      const p = profById.get(row.owner_id as string);
+      const rm = countsByMedia.get(row.id as string);
+      return {
+        item: {
+          id: row.id,
+          groupId: row.group_id,
+          ownerId: row.owner_id,
+          path: row.path,
+          posterPath: row.poster_path,
+          mimeType: '',
+          kind: row.kind,
+          sizeBytes: null,
+          width: row.width,
+          height: row.height,
+          caption: null,
+          originalName: null,
+          createdAt: row.created_at,
+        } as MediaItem,
+        ownerName: p?.name ?? 'someone',
+        ownerAvatar: p?.avatar ?? null,
+        groupName: groupNameById.get(row.group_id) ?? null,
+        reactions: rm
+          ? [...rm.entries()].sort((a, b) => b[1] - a[1]).map(([emoji, count]) => ({ emoji, count }))
+          : [],
+      };
+    });
+  }
+
+  return { profile, groups, tiles, slides, roll: Math.floor(Math.random() * 997) };
 }
 
 // ---------- screen ----------
@@ -390,9 +457,12 @@ export function Home() {
       </div>
 
       <main className="flex-1 pt-2">
-        <h1 className="px-1 text-2xl font-black tracking-tight">
-          hey {profile?.displayName ?? 'there'}
-        </h1>
+        <div className="flex items-end justify-between px-1">
+          <h1 className="text-2xl font-black tracking-tight">
+            hey {profile?.displayName ?? 'there'}
+          </h1>
+          {data && <HomeStoryBubble slides={data.slides ?? []} />}
+        </div>
         <button onClick={rerollStickers} className="mb-4 mt-1 block px-1 text-sm text-muted transition active:opacity-60">
           {groups.length === 0
             ? 'Your hangouts live here. Start the first one.'

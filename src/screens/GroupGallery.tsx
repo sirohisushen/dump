@@ -48,9 +48,8 @@ import {
 import { CelebrationToast, Confetti, randomCelebration } from '../components/Confetti';
 import { PhotoMenu } from '../components/PhotoMenu';
 import { Collage } from '../components/Collage';
-import { Stories } from '../components/Stories';
 
-type Peer = { name: string; leftAt: number | null };
+type Peer = { name: string; avatar: string | null; leftAt: number | null };
 
 const PRESENCE_LINGER_MS = 3 * 60 * 1000; // stay "here" for 3 min after leaving — feels more fun
 const NEW_BADGE_LIMIT = 100;
@@ -82,6 +81,7 @@ export function GroupGallery({
     { item: MediaItem; rect: { top: number; left: number; width: number; height: number } } | null
   >(null);
   const [peers, setPeers] = useState<Record<string, Peer>>({});
+  const [whoOpen, setWhoOpen] = useState(false);
   const [myName, setMyName] = useState('');
   const [owners, setOwners] = useState<Record<string, { name: string; avatar: string | null }>>({});
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
@@ -256,7 +256,8 @@ export function GroupGallery({
           for (const [id, metas] of Object.entries(state)) {
             if (id === myId) continue;
             const name = metas[0]?.name ?? 'someone';
-            next[id] = { name, leftAt: null };
+            const avatar = (metas[0]?.avatar as string | null) ?? prev[id]?.avatar ?? null;
+            next[id] = { name, avatar, leftAt: null };
           }
           // keep departed peers visible for the linger window
           for (const [id, peer] of Object.entries(prev)) {
@@ -270,7 +271,13 @@ export function GroupGallery({
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
           const name = myNameRef.current || 'someone';
-          await channel.track({ name });
+          // broadcast my avatar so peers render real pfps, not initials
+          const { data: me } = await supabase
+            .from('profiles')
+            .select('avatar_path')
+            .eq('id', userId)
+            .maybeSingle();
+          await channel.track({ name, avatar: (me?.avatar_path as string | null) ?? null });
         }
       });
 
@@ -298,6 +305,31 @@ export function GroupGallery({
     }, 15_000);
     return () => clearInterval(t);
   }, []);
+
+  // fill in peer avatars that presence metadata didn't carry (older sessions)
+  const peerAvatarsFetched = useRef(new Set<string>());
+  useEffect(() => {
+    const missing = Object.entries(peers)
+      .filter(([, p]) => !p.avatar)
+      .map(([id]) => id)
+      .filter((id) => !peerAvatarsFetched.current.has(id));
+    if (missing.length === 0) return;
+    missing.forEach((id) => peerAvatarsFetched.current.add(id));
+    supabase
+      .from('profiles')
+      .select('id, avatar_path')
+      .in('id', missing)
+      .then(({ data }) => {
+        setPeers((prev) => {
+          const next = { ...prev };
+          for (const p of data ?? []) {
+            const cur = next[p.id as string];
+            if (cur) next[p.id as string] = { ...cur, avatar: (p.avatar_path as string | null) ?? null };
+          }
+          return next;
+        });
+      });
+  }, [peers]);
 
   useEffect(() => {
     if (!celebration) return;
@@ -557,28 +589,69 @@ export function GroupGallery({
       </header>
 
       {/* presence row + collage entry */}
-      <div className="flex min-h-11 items-center justify-between px-4 pt-3">
+      <div className="relative flex min-h-11 items-center justify-between px-4 pt-3">
         {peerList.length > 0 && (
-          <div className="flex items-center gap-2">
-            <div className="flex -space-x-2">
-              {peerList.slice(0, 4).map(([id, peer]) => (
-                <span
-                  key={id}
-                  title={peer.name}
-                  className={`grid size-7 place-items-center rounded-full border-2 text-[0.65rem] font-black ${
-                    peer.leftAt
-                      ? 'border-line bg-card text-muted opacity-60'
-                      : 'border-ink bg-magenta text-white'
-                  }`}
-                >
-                  {peer.name.charAt(0).toUpperCase()}
-                </span>
-              ))}
-            </div>
-            <span className="text-xs text-muted">
-              {hereNow > 0 ? `${hereNow} here` : 'just left'}
-            </span>
-          </div>
+          <>
+            <button
+              onClick={() => {
+                haptic.light();
+                setWhoOpen((v) => !v);
+              }}
+              className="no-select flex items-center gap-2 transition active:scale-95"
+            >
+              <div className="flex -space-x-2">
+                {peerList.slice(0, 4).map(([id, peer]) => (
+                  <img
+                    key={id}
+                    src={avatarFor(peer.avatar, id)}
+                    alt=""
+                    title={peer.name}
+                    className={`size-7 rounded-full border-2 object-cover ${
+                      peer.leftAt ? 'border-line opacity-50 grayscale' : 'border-ink'
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="text-xs text-muted">
+                {hereNow > 0 ? `${hereNow} here` : 'just left'}
+              </span>
+            </button>
+            {whoOpen && (
+              <div className="absolute left-4 top-full z-30 mt-1 w-60 rounded-card border border-line bg-surface p-2 shadow-[0_16px_40px_rgba(0,0,0,0.55)]">
+                <p className="px-2 pb-1 pt-1.5 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted">
+                  right now
+                </p>
+                {peerList
+                  .sort(([, a], [, b]) => (a.leftAt ?? 0) - (b.leftAt ?? 0))
+                  .map(([id, peer]) => (
+                    <div key={id} className="flex items-center gap-2.5 px-2 py-1.5">
+                      <span className="relative">
+                        <img
+                          src={avatarFor(peer.avatar, id)}
+                          alt=""
+                          className={`size-8 rounded-full object-cover ring-1 ring-line ${
+                            peer.leftAt ? 'opacity-50 grayscale' : ''
+                          }`}
+                        />
+                        {!peer.leftAt && (
+                          <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-magenta ring-2 ring-surface" />
+                        )}
+                      </span>
+                      <span
+                        className={`min-w-0 flex-1 truncate text-sm font-bold ${
+                          peer.leftAt ? 'text-muted' : 'text-paper'
+                        }`}
+                      >
+                        {peer.name}
+                      </span>
+                      <span className="text-[0.65rem] text-muted">
+                        {peer.leftAt ? 'left' : 'here'}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </>
         )}
         {(items?.length ?? 0) >= 2 && (
           <div className="flex items-center gap-2">
@@ -602,9 +675,6 @@ export function GroupGallery({
           </div>
         )}
       </div>
-
-      {/* stories — last 24h of dumps, one bubble per person */}
-      {items && <Stories items={items} owners={owners} groupId={group.id} />}
 
       {newIds.size > 0 && (
         <button
