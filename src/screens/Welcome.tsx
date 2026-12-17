@@ -13,6 +13,15 @@ import {
 import { applyTheme, getThemeId, THEMES } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 
+/* made-for chips: one colorway each, baseuikit sticker-dump style */
+const MADE_FOR = [
+  { label: 'friend groups', color: '#FF1E56', tilt: '-3deg' },
+  { label: 'trips', color: '#FF9F1C', tilt: '2deg' },
+  { label: 'parties', color: '#7C5CFF', tilt: '-2deg' },
+  { label: 'concerts', color: '#2DD4BF', tilt: '3deg' },
+  { label: 'random tuesdays', color: '#5EA8FF', tilt: '-1.5deg' },
+];
+
 /** Landing page. Signed-out visitors only. */
 export function Welcome() {
   const navigate = useNavigate();
@@ -60,24 +69,23 @@ export function Welcome() {
             />
           </span>
         </h1>
-        <p className="mx-auto mt-4 max-w-80 text-center text-[0.95rem] leading-relaxed text-muted">
-          the shared album for hangouts. made for the group chat that ends
-          every night with &ldquo;send me the pics&rdquo;.
+        <p className="mt-4 text-center text-lg font-black tracking-tight">
+          the shared album for friend groups.
+        </p>
+        <p className="mx-auto mt-1.5 max-w-80 text-center text-[0.9rem] leading-relaxed text-muted">
+          made for the group chat that ends every night with &ldquo;send me
+          the pics&rdquo;.
         </p>
 
-        {/* made for */}
-        <div className="mx-auto mt-5 flex max-w-88 flex-wrap items-center justify-center gap-1.5 select-none">
-          <span className="text-[0.7rem] font-black uppercase tracking-[0.18em] text-muted">
-            made for
-          </span>
-          {['trips', 'parties', 'concerts', 'random tuesdays'].map((t, i) => (
+        {/* made for — one colorway each, baseuikit sticker-dump */}
+        <div className="mx-auto mt-6 flex max-w-88 flex-wrap items-center justify-center gap-2 select-none">
+          {MADE_FOR.map(({ label, color, tilt }) => (
             <span
-              key={t}
-              className={`rounded-full border border-line bg-card px-2.5 py-1 text-[0.7rem] font-bold text-paper/80 ${
-                i % 2 ? 'rotate-[1.5deg]' : '-rotate-[1.5deg]'
-              }`}
+              key={label}
+              className="rounded-[10px] border-2 border-white px-2.5 py-1 text-[0.7rem] font-black text-white shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
+              style={{ background: color, transform: `rotate(${tilt})` }}
             >
-              {t}
+              {label}
             </span>
           ))}
         </div>
@@ -103,7 +111,7 @@ export function Welcome() {
           ))}
         </div>
 
-        {/* sample dump callout */}
+        {/* sample dump callout — real thumbnail, baseuikit collage */}
         <div className="relative mx-auto mt-9 w-full max-w-88">
           <ScribbleCircle
             className="pointer-events-none absolute -inset-3 z-10 size-[calc(100%+1.5rem)] text-magenta/70"
@@ -111,16 +119,23 @@ export function Welcome() {
           />
           <button
             onClick={() => navigate('/demo')}
-            className="no-select relative flex w-full items-center gap-3 rounded-card border border-line bg-card p-4 text-left transition active:scale-[0.98]"
+            className="no-select relative flex w-full items-center gap-3.5 rounded-card border border-line bg-card p-3.5 text-left transition active:scale-[0.98]"
           >
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-magenta-tint text-lg">
-              👀
+            {/* the actual masonry grid from the sample dump */}
+            <span className="flex h-20 w-24 shrink-0 gap-0.5 overflow-hidden rounded-xl">
+              <span className="flex h-full w-1/2 flex-col gap-0.5">
+                <img src="/demo/1.jpg" alt="" loading="lazy" className="min-h-0 w-full flex-1 object-cover" />
+                <img src="/demo/3.jpeg" alt="" loading="lazy" className="min-h-0 w-full flex-1 object-cover" />
+              </span>
+              <span className="flex h-full w-1/2 flex-col gap-0.5">
+                <img src="/demo/2.jpeg" alt="" loading="lazy" className="min-h-0 w-full flex-1 object-cover" />
+                <img src="/demo/4.jpeg" alt="" loading="lazy" className="min-h-0 w-full flex-1 object-cover" />
+              </span>
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-black">try it right now</span>
+              <span className="block text-sm font-black">try the sample dump</span>
               <span className="mt-0.5 block text-xs leading-snug text-muted">
-                a sample dump, preloaded. poke around, react to stuff. nothing
-                is saved.
+                preloaded, poke around, react. nothing is saved.
               </span>
             </span>
             <ScribbleArrow className="ml-auto size-7 -rotate-[20deg] shrink-0 text-magenta" />
