@@ -160,17 +160,19 @@ export function HomeStoryBubble({ slides }: { slides: StorySlide[] }) {
         }}
         className="no-select flex flex-col items-center gap-1.5"
       >
-        <span className="story-ring grid size-16 place-items-center rounded-full p-[2.5px] transition active:scale-95">
-          <img
-            src={
-              latest.item.kind === 'video'
-                ? posterUrl(latest.item) ?? thumbUrl(latest.item, 160)
-                : thumbUrl(latest.item, 160)
-            }
-            alt=""
-            loading="lazy"
-            className="size-full rounded-full border-2 border-ink object-cover"
-          />
+        <span className="story-ring block size-16 shrink-0 overflow-hidden rounded-full p-[2.5px]">
+          <span className="block size-full overflow-hidden rounded-full border-2 border-ink">
+            <img
+              src={
+                latest.item.kind === 'video'
+                  ? posterUrl(latest.item) ?? thumbUrl(latest.item, 160)
+                  : thumbUrl(latest.item, 160)
+              }
+              alt=""
+              loading="lazy"
+              className="block size-full object-cover"
+            />
+          </span>
         </span>
         <span className="text-[0.65rem] font-bold text-paper/80">
           fresh · {slides.length} new
