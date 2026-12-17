@@ -163,7 +163,7 @@ export function DemoGroup() {
           </button>
           <p className="pr-6 text-sm font-black">a dump that already happened</p>
           <p className="mt-1 pr-4 text-xs leading-relaxed text-muted">
-            This is a sample group — same for everyone. Open a photo, tap the
+            This is a sample group, same for everyone. Open a photo, tap the
             reactions, download in full-res. Yours will look like this after
             the first hangout.
           </p>
@@ -340,7 +340,7 @@ export function DemoGroup() {
               </ul>
             )}
             <p className="pt-2 text-center text-[0.65rem] text-muted">
-              sample dump — yours would have every photo from the night 🤙
+              sample dump, yours would have every photo from the night 🤙
             </p>
           </footer>
         </div>

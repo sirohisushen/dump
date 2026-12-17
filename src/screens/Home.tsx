@@ -508,7 +508,7 @@ export function Home() {
                   )
                 ) : (
                   <div className="grid size-full place-items-center p-4 text-center">
-                    <p className="text-xs text-muted">empty — be the first 🤙</p>
+                    <p className="text-xs text-muted">empty, be the first 🤙</p>
                   </div>
                 )}
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2.5 pb-2 pt-6">

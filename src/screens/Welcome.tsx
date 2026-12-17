@@ -50,14 +50,14 @@ export function Welcome() {
         </h1>
         <p className="mx-auto mt-5 max-w-80 text-center text-[0.95rem] leading-relaxed text-muted">
           dump is the shared album for hangouts. make a dump, share the link,
-          everyone drops their pics and vids — react, comment, collage, and
+          everyone drops their pics and vids, react, comment, collage, and
           download it all in full-res. no app store, no &ldquo;send me the
           pics&rdquo; in the group chat.
         </p>
 
         {/* ctas */}
         <div className="mx-auto mt-7 w-full max-w-72">
-          <Button onClick={() => navigate('/auth')}>get started — it&apos;s free</Button>
+          <Button onClick={() => navigate('/auth')}>get started, it&apos;s free</Button>
           <button
             onClick={() => navigate('/demo')}
             className="no-select mt-3 flex w-full items-center justify-center gap-1.5 text-sm font-bold text-muted transition active:opacity-60"
@@ -107,7 +107,7 @@ export function Welcome() {
 
       <footer className="pb-2 pt-6">
         <p className="pb-3 text-center text-[0.7rem] text-muted">
-          we&apos;re still building — things might break. that&apos;s the fun part. 🤙
+          we&apos;re still building, things might break. that&apos;s the fun part. 🤙
         </p>
         <p className="text-center text-[0.65rem] text-muted">
           <Link to="/review" className="underline">review</Link>

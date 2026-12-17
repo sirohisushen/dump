@@ -93,7 +93,7 @@ export function Onboarding() {
   const beats = [
     {
       title: 'start a dump',
-      copy: 'tap the big + below — one group per hangout. a trip, a party, a random tuesday.',
+      copy: 'tap the big + below, one group per hangout. a trip, a party, a random tuesday.',
       visual: (
         <div className="relative grid place-items-center py-4">
           <ScribbleBurst className="absolute size-52 text-paper/70" style={{ animationDelay: '0.15s' }} />
@@ -107,7 +107,7 @@ export function Onboarding() {
     },
     {
       title: 'share the link',
-      copy: 'everyone opens it — pin if you set one — and drops their pics. no app to install.',
+      copy: 'everyone opens it (pin if you set one) and drops their pics. no app to install.',
       visual: (
         <div className="relative grid place-items-center py-8">
           <ScribbleCircle className="absolute size-56 text-magenta" style={{ animationDelay: '0.4s' }} />
@@ -135,12 +135,12 @@ export function Onboarding() {
     },
     {
       title: 'make your face',
-      copy: 'build it exactly how you want — style, skin, hair, backdrop. or upload a real photo in your profile later.',
+      copy: 'build it exactly how you want: style, skin, hair, backdrop. or upload a real photo in your profile later.',
       visual: <AvatarMaker spec={spec} onChange={setSpec} />,
     },
     {
       title: 'pick your vibe',
-      copy: 'the whole app re-skins live. tap around — there\u2019s no wrong answer.',
+      copy: 'the whole app re-skins live. tap around, there\u2019s no wrong answer.',
       visual: (
         <div className="grid w-full max-w-80 grid-cols-2 gap-2 py-2">
           {THEMES.map((t) => (
@@ -169,7 +169,7 @@ export function Onboarding() {
     },
     {
       title: 'keep the night',
-      copy: 'react, comment, collage it — and download everything in full-res. forever.',
+      copy: 'react, comment, collage it, and download everything in full-res. forever.',
       visual: (
         <div className="relative grid place-items-center py-6">
           <ScribbleHeart

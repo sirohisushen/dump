@@ -293,7 +293,7 @@ export function GroupSettings({
       </Section>
 
       <p className="pb-10 pt-2 text-center text-[0.65rem] text-muted">
-        dump 🤙 — everything here is only for this squad
+        dump 🤙, everything here is only for this squad
       </p>
     </div>
   );

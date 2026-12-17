@@ -62,7 +62,7 @@ export function Auth() {
       <main className="flex flex-1 flex-col justify-center gap-3">
         <h1 className="text-3xl font-black tracking-tight">You&apos;re in.</h1>
         <p className="text-[0.95rem] leading-relaxed text-muted">
-          Drop your number to make it yours — every hangout you join is saved
+          Drop your number to make it yours, every hangout you join is saved
           here.
         </p>
       </main>
@@ -125,7 +125,7 @@ export function Auth() {
         </Button>
 
         <p className="text-center text-[0.65rem] leading-relaxed text-muted">
-          test mode — no verification yet, so use your real number and keep it
+          test mode, no verification yet, so use your real number and keep it
           kind.
           <br />
           By continuing you agree to keep it respectful. Be kind, dump freely.
