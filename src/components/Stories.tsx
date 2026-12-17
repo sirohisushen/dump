@@ -91,8 +91,8 @@ export function StoryViewer({ slides, onClose }: { slides: StorySlide[]; onClose
         </button>
       </div>
 
-      {/* media */}
-      <div key={item.id} className="fade-in absolute inset-0 grid place-items-center">
+      {/* media — clipped to the viewport, always contained */}
+      <div key={item.id} className="fade-in absolute inset-0 overflow-hidden">
         {item.kind === 'video' ? (
           <video
             src={mediaUrl(item)}
@@ -100,13 +100,13 @@ export function StoryViewer({ slides, onClose }: { slides: StorySlide[]; onClose
             autoPlay
             muted
             playsInline
-            className="max-h-full max-w-full object-contain"
+            className="size-full object-contain"
           />
         ) : (
           <img
             src={mediaUrl(item)}
             alt=""
-            className="max-h-full max-w-full object-contain"
+            className="size-full object-contain"
             draggable={false}
           />
         )}

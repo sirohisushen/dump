@@ -233,10 +233,13 @@ async function fetchHomeData(user: User): Promise<HomeData> {
     }
   }
 
-  // stories: everything dumped in your groups in the last 24h, newest first
+  // stories: what OTHERS dumped in your groups in the last 24h, newest first
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
   const recentRows = (mediaRows ?? [])
-    .filter((r) => new Date(r.created_at as string).getTime() >= cutoff)
+    .filter(
+      (r) =>
+        r.owner_id !== user.id && new Date(r.created_at as string).getTime() >= cutoff,
+    )
     .slice(0, 30);
   let slides: StorySlide[] = [];
   if (recentRows.length > 0) {
@@ -457,8 +460,9 @@ export function Home() {
       </div>
 
       <main className="flex-1 pt-2">
-        <div className="flex items-end justify-between px-1">
-          <h1 className="text-2xl font-black tracking-tight">
+        {/* greeting row: hey {name} left, fresh-story bubble right — one block, grid begins below */}
+        <div className="flex items-center justify-between gap-3 px-1 pb-1">
+          <h1 className="min-w-0 text-2xl font-black tracking-tight">
             hey {profile?.displayName ?? 'there'}
           </h1>
           {data && <HomeStoryBubble slides={data.slides ?? []} />}
