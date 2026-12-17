@@ -17,6 +17,22 @@ export function UpdateToast() {
     const update = registerSW({
       immediate: false, // wait for the window load event
       onNeedRefresh: () => setNeedRefresh(true),
+      // Android keeps installed PWAs alive, so reopening from the launcher
+      // resumes the old app without a page load — the SW would never learn
+      // a new build exists. Check on registration, whenever the app comes
+      // back to the foreground, and hourly. update() is cheap (one small
+      // sw.js fetch) and only triggers the toast when something changed.
+      // UpdateToast lives at the app root for the whole session, so no
+      // cleanup on unmount is needed.
+      onRegisteredSW: (_url, r) => {
+        if (!r) return;
+        const check = () => void r.update().catch(() => {});
+        check();
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') check();
+        });
+        setInterval(check, 60 * 60 * 1000);
+      },
     });
     setUpdateServiceWorker(() => update);
   }, []);

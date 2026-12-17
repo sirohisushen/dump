@@ -66,7 +66,10 @@ async function handleImage(request: Request, url: URL): Promise<Response> {
 
 async function handleNavigation(request: Request): Promise<Response> {
   try {
-    const fresh = await fetch(request);
+    // 'no-cache': always revalidate the page against the network. A plain
+    // fetch() may satisfy from the HTTP cache, which would keep serving a
+    // stale app shell on every "refresh".
+    const fresh = await fetch(request, { cache: 'no-cache' });
     return fresh;
   } catch {
     // Offline: serve the precached SPA shell as the fallback page.
