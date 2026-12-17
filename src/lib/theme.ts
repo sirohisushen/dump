@@ -15,8 +15,8 @@ export type Theme = {
 
 export const THEMES: Theme[] = [
   {
-    id: 'shaka',
-    name: 'shaka',
+    id: 'magenta',
+    name: 'magenta / black',
     tagline: 'the original. dark, loud, magenta.',
     swatch: ['#09080a', '#19161b', '#ff1e56'],
     dark: true,
@@ -66,7 +66,7 @@ export const THEMES: Theme[] = [
 ];
 
 const KEY = 'dump:theme';
-export const DEFAULT_THEME = 'shaka';
+export const DEFAULT_THEME = 'magenta';
 
 export function getThemeId(): string {
   const saved = localStorage.getItem(KEY);
