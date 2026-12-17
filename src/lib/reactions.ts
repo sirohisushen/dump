@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 
-export const REACTION_EMOJIS = ['🤙', '💀', '😭', '🔥', '🖕', '👀', '🫶', '🤡', '🗣️', '💅'] as const;
+// ❤️ first: it's the double-tap-to-like emoji in the viewer, so it leads the palette
+export const REACTION_EMOJIS = ['❤️', '🤙', '💀', '😭', '🔥', '🖕', '👀', '🫶', '🤡', '🗣️', '💅'] as const;
 
 export type ReactionRow = {
   id: string;

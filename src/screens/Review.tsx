@@ -54,7 +54,7 @@ export function Review() {
 
       <main className="mx-auto max-w-md pt-4">
         <p className="text-sm leading-relaxed text-muted">
-          Found something broken? Want a feature? Hate the magenta? Say it —
+          Found something broken? Want a feature? Hate the magenta? Say it:
           this goes straight to us, raw.
         </p>
 
@@ -64,7 +64,7 @@ export function Review() {
               <Check size={30} strokeWidth={3} />
             </span>
             <p className="text-lg font-black">got it 🤙</p>
-            <p className="text-sm text-muted">Thanks — we read everything.</p>
+            <p className="text-sm text-muted">Thanks, we read everything.</p>
             <button
               onClick={() => setState('idle')}
               className="no-select mt-2 rounded-full border border-line px-4 py-2 text-xs font-bold text-paper/80 transition active:scale-95"

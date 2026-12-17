@@ -31,6 +31,112 @@ html {
   color-scheme: dark;
 }
 
+/* ---- themes (pick in onboarding, change in profile) ----
+   every look redefines the full token set; utilities read the vars
+   so the whole app re-skins instantly. */
+
+[data-theme='sunset'] {
+  --color-magenta: #ff7a3d;
+  --color-magenta-deep: #e85d1f;
+  --color-coral: #ff9d5c;
+  --color-blush: #ffc09e;
+  --color-magenta-tint: rgba(255, 122, 61, 0.15);
+  --color-ink: #160d07;
+  --color-surface: #1f130b;
+  --color-card: #2a1a0f;
+  --color-line: rgba(255, 214, 178, 0.11);
+  --color-paper: #fdf3e7;
+  --color-muted: #b39b86;
+}
+
+[data-theme='polaroid'] {
+  color-scheme: light;
+  --color-magenta: #e63946;
+  --color-magenta-deep: #c22633;
+  --color-coral: #f07a68;
+  --color-blush: #f4a69b;
+  --color-magenta-tint: rgba(230, 57, 70, 0.12);
+  --color-ink: #f7f3ea;
+  --color-surface: #efe9dc;
+  --color-card: #fffdf8;
+  --color-line: rgba(60, 45, 30, 0.14);
+  --color-paper: #2b2118;
+  --color-muted: #8c7d6b;
+}
+
+[data-theme='bubblegum'] {
+  color-scheme: light;
+  --color-magenta: #ff4d94;
+  --color-magenta-deep: #e83a80;
+  --color-coral: #ff7ab0;
+  --color-blush: #ffb3d2;
+  --color-magenta-tint: rgba(255, 77, 148, 0.13);
+  --color-ink: #fff0f5;
+  --color-surface: #ffe4ee;
+  --color-card: #fff8fb;
+  --color-line: rgba(150, 40, 90, 0.14);
+  --color-paper: #3d1128;
+  --color-muted: #b07a95;
+}
+
+[data-theme='midnight'] {
+  --color-magenta: #5ea8ff;
+  --color-magenta-deep: #3d8bef;
+  --color-coral: #8fc3ff;
+  --color-blush: #bcdcff;
+  --color-magenta-tint: rgba(94, 168, 255, 0.15);
+  --color-ink: #070b14;
+  --color-surface: #0d1422;
+  --color-card: #131c30;
+  --color-line: rgba(180, 210, 255, 0.11);
+  --color-paper: #eef4ff;
+  --color-muted: #8496b3;
+}
+
+[data-theme='vapor'] {
+  --color-magenta: #c084fc;
+  --color-magenta-deep: #a855f7;
+  --color-coral: #e0aaff;
+  --color-blush: #67e8f9;
+  --color-magenta-tint: rgba(192, 132, 252, 0.15);
+  --color-ink: #0d0a16;
+  --color-surface: #151024;
+  --color-card: #1d1532;
+  --color-line: rgba(224, 170, 255, 0.12);
+  --color-paper: #f5efff;
+  --color-muted: #a08cb8;
+}
+
+[data-theme='matrix'] {
+  --color-magenta: #22ff88;
+  --color-magenta-deep: #0fdf6e;
+  --color-coral: #7dffb8;
+  --color-blush: #baffd6;
+  --color-magenta-tint: rgba(34, 255, 136, 0.12);
+  --color-ink: #050805;
+  --color-surface: #0a110a;
+  --color-card: #0f1a0f;
+  --color-line: rgba(125, 255, 184, 0.13);
+  --color-paper: #d8ffe8;
+  --color-muted: #6f9f82;
+  --font-sans: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme='lagoon'] {
+  --color-magenta: #2dd4bf;
+  --color-magenta-deep: #14b8a6;
+  --color-coral: #5eead4;
+  --color-blush: #99f6e4;
+  --color-magenta-tint: rgba(45, 212, 191, 0.14);
+  --color-ink: #04110f;
+  --color-surface: #0a1c19;
+  --color-card: #0f2622;
+  --color-line: rgba(153, 246, 228, 0.12);
+  --color-paper: #eafff9;
+  --color-muted: #7fa39a;
+}
+
+
 body {
   @apply bg-ink text-paper font-sans antialiased;
   overscroll-behavior-y: none;
@@ -181,4 +287,94 @@ body {
 }
 .menu-pop {
   animation: dump-menu-pop 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+/* ---- double-tap heart: pop in, overshoot, melt away ---- */
+@keyframes heart-pop {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  40% {
+    transform: scale(1.25);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(0.95);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+.heart-pop {
+  animation: heart-pop 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+/* ---- reaction chip: spring down when its count changes ---- */
+@keyframes reaction-pop {
+  from {
+    transform: scale(1.35);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.reaction-pop {
+  animation: reaction-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+/* ---- full-screen media viewer entrance ---- */
+@keyframes viewer-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.viewer-in {
+  animation: viewer-in 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+/* ---- stories ---- */
+/* die-cut sticker frame (baseuikit) */
+.die-cut {
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.25),
+    0 8px 20px rgba(0, 0, 0, 0.25);
+}
+/* hide scrollbars on the story bubble row */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+/* gradient ring for unseen story bubbles (GPU-safe: no repaint loop) */
+.story-ring {
+  background: conic-gradient(from 210deg, #ff1e56, #ff8a00, #ff1e56);
+}
+/* progress bar sweep, transform-only */
+@keyframes story-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.story-bar {
+  width: 100%;
+  transform-origin: left;
+  animation: story-bar linear forwards;
+}
+
+
+/* ---- pull-to-refresh spinner disc ---- */
+.pull-spinner {
+  transition: transform 0.15s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.15s ease-out;
 }

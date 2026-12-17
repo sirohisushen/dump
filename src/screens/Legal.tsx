@@ -35,7 +35,7 @@ export function PrivacyPolicy() {
       <section className="space-y-3">
         <p>
           dump is a photo-sharing app for friend groups. This policy explains
-          exactly what we collect and why — in plain language.
+          exactly what we collect and why, in plain language.
         </p>
 
         <h2>What we collect</h2>
@@ -62,7 +62,7 @@ export function PrivacyPolicy() {
 
         <h2>Who can see your photos</h2>
         <p>
-          Only members of the group you uploaded to — that is, people who
+          Only members of the group you uploaded to, that is, people who
           opened the group&apos;s invite link (and typed its PIN, if the host
           set one). Photos are not public, not indexed by search engines, and
           not visible to other groups.
@@ -85,13 +85,13 @@ export function PrivacyPolicy() {
         <ul className="space-y-2">
           <li>No ads. No trackers. No analytics profiles.</li>
           <li>No selling data. No third-party marketing, period.</li>
-          <li>No reading your photo library — uploads only happen when you pick files.</li>
+          <li>No reading your photo library, uploads only happen when you pick files.</li>
         </ul>
 
         <h2>Deleting your data</h2>
         <ul className="space-y-2">
           <li>Delete any photo or video you uploaded, anytime, from the viewer.</li>
-          <li>Delete a whole group (as host) from its settings — photos go with it.</li>
+          <li>Delete a whole group (as host) from its settings, photos go with it.</li>
           <li>
             To delete your account entirely, email us and we will remove your
             account, profile, and uploads.
@@ -139,7 +139,7 @@ export function Terms() {
 
         <h2>3. What you must not do</h2>
         <ul className="space-y-2">
-          <li>Illegal content of any kind — this includes, without exception, sexual content involving minors. We report it.</li>
+          <li>Illegal content of any kind. this includes, without exception, sexual content involving minors. We report it.</li>
           <li>Harassment, hate, or threats through photos or comments.</li>
           <li>Impersonating others, or uploading content to groups you were not invited to.</li>
           <li>Attacking, scraping, or overloading the service.</li>
@@ -149,7 +149,7 @@ export function Terms() {
         <p>
           Group hosts control their group: the invite link, the PIN, and
           whether guests can join. Hosts can delete a group and everything in
-          it — that is the point of the app, so back up anything you care
+          it. That is the point of the app, so back up anything you care
           about.
         </p>
 
@@ -164,7 +164,7 @@ export function Terms() {
         <h2>6. Ending things</h2>
         <p>
           You can stop using dump anytime. We can suspend accounts or content
-          that break these terms — or the law.
+          that break these terms, or the law.
         </p>
 
         <h2>7. Liability</h2>

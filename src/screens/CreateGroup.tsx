@@ -47,7 +47,7 @@ export function CreateGroup() {
         <div className="space-y-2">
           <h1 className="text-3xl font-black tracking-tight">New dump</h1>
           <p className="text-[0.95rem] text-muted">
-            One group per hangout — trip, party, dinner. Share the link, everyone
+            One group per hangout: trip, party, dinner. Share the link, everyone
             drops their pics.
           </p>
         </div>

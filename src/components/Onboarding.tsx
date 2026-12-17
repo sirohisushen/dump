@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoughAnnotation } from 'rough-notation/lib/model';
 import { supabase } from '../lib/supabase';
-import { dicebearUrl, DICEBEAR_STYLES, randomAvatarSeed, setAvatarSpec } from '../lib/profile';
+import { randomAvatarSeed, setAvatarSpec, type DiceSpec } from '../lib/profile';
+import { applyTheme, getThemeId, THEMES } from '../lib/theme';
+import { haptic } from '../lib/haptics';
+import { AvatarMaker } from './AvatarMaker';
 import { LogoMark } from './Logo';
 import {
   ScribbleArrow,
@@ -21,9 +24,12 @@ export function Onboarding() {
   const [show, setShow] = useState(() => !localStorage.getItem(KEY));
   const [step, setStep] = useState(0);
   const annoRef = useRef<RoughAnnotation | null>(null);
-  const [faceStyle, setFaceStyle] = useState('adventurer');
-  const [faceSeed, setFaceSeed] = useState(() => Math.random().toString(36).slice(2, 10));
+  const [spec, setSpec] = useState<DiceSpec>(() => ({
+    style: 'adventurer',
+    seed: randomAvatarSeed(),
+  }));
   const faceSavedRef = useRef(false);
+  const [themeId, setThemeId] = useState(getThemeId);
 
   // Beat 1: hand-drawn circle around the REAL + button. Everything here is
   // fail-safe: if rough-notation can't load or the element isn't there,
@@ -78,9 +84,7 @@ export function Onboarding() {
       faceSavedRef.current = true;
       supabase.auth
         .getUser()
-        .then(({ data }) =>
-          data.user ? setAvatarSpec(data.user.id, faceStyle, faceSeed) : null,
-        )
+        .then(({ data }) => (data.user ? setAvatarSpec(data.user.id, spec) : null))
         .catch(() => {});
     }
     setShow(false);
@@ -89,7 +93,7 @@ export function Onboarding() {
   const beats = [
     {
       title: 'start a dump',
-      copy: 'tap the big + below — one group per hangout. a trip, a party, a random tuesday.',
+      copy: 'tap the big + below, one group per hangout. a trip, a party, a random tuesday.',
       visual: (
         <div className="relative grid place-items-center py-4">
           <ScribbleBurst className="absolute size-52 text-paper/70" style={{ animationDelay: '0.15s' }} />
@@ -103,7 +107,7 @@ export function Onboarding() {
     },
     {
       title: 'share the link',
-      copy: 'everyone opens it — pin if you set one — and drops their pics. no app to install.',
+      copy: 'everyone opens it (pin if you set one) and drops their pics. no app to install.',
       visual: (
         <div className="relative grid place-items-center py-8">
           <ScribbleCircle className="absolute size-56 text-magenta" style={{ animationDelay: '0.4s' }} />
@@ -130,52 +134,42 @@ export function Onboarding() {
       ),
     },
     {
-      title: 'pick your face',
-      copy: 'that’s you in the group. shuffle until it feels right — or upload a real photo later in your profile.',
+      title: 'make your face',
+      copy: 'build it exactly how you want: style, skin, hair, backdrop. or upload a real photo in your profile later.',
+      visual: <AvatarMaker spec={spec} onChange={setSpec} />,
+    },
+    {
+      title: 'pick your vibe',
+      copy: 'the whole app re-skins live. tap around, there\u2019s no wrong answer.',
       visual: (
-        <div className="relative grid place-items-center py-4">
-          <ScribbleBurst
-            className="absolute size-40 text-magenta/60"
-            style={{ animationDelay: '0.3s' }}
-          />
-          <img
-            src={dicebearUrl(faceStyle, faceSeed)}
-            alt="Your avatar"
-            className="row-in size-36 rounded-full border-2 border-line bg-card object-cover shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
-          />
-          <div className="mt-4 flex items-center gap-2">
+        <div className="grid w-full max-w-80 grid-cols-2 gap-2 py-2">
+          {THEMES.map((t) => (
             <button
-              onClick={() => setFaceSeed(randomAvatarSeed())}
-              className="no-select rounded-full bg-magenta px-4 py-2 text-sm font-black text-white transition active:scale-95"
+              key={t.id}
+              onClick={() => {
+                haptic.light();
+                setThemeId(t.id);
+                applyTheme(t.id);
+              }}
+              className={`no-select rounded-2xl p-3 text-left transition active:scale-95 ${
+                themeId === t.id ? 'bg-magenta/15 ring-2 ring-magenta' : 'bg-card ring-1 ring-line'
+              }`}
             >
-              🎲 shuffle
+              <span className="mb-2 flex gap-1">
+                <span className="size-4 rounded-full" style={{ background: t.swatch[0] }} />
+                <span className="size-4 rounded-full" style={{ background: t.swatch[1] }} />
+                <span className="size-4 rounded-full ring-1 ring-line" style={{ background: t.swatch[2] }} />
+              </span>
+              <span className="block text-xs font-black">{t.name}</span>
+              <span className="mt-0.5 block text-[0.6rem] leading-snug text-muted">{t.tagline}</span>
             </button>
-            <div className="flex gap-1.5">
-              {DICEBEAR_STYLES.slice(0, 4).map((style) => (
-                <button
-                  key={style.key}
-                  onClick={() => setFaceStyle(style.key)}
-                  aria-label={`${style.label} style`}
-                  className={`no-select rounded-full transition active:scale-95 ${
-                    faceStyle === style.key ? 'ring-2 ring-magenta' : ''
-                  }`}
-                >
-                  <img
-                    src={dicebearUrl(style.key, faceSeed)}
-                    alt=""
-                    loading="lazy"
-                    className="size-9 rounded-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
+          ))}
         </div>
       ),
     },
     {
       title: 'keep the night',
-      copy: 'react, comment, collage it — and download everything in full-res. forever.',
+      copy: 'react, comment, collage it, and download everything in full-res. forever.',
       visual: (
         <div className="relative grid place-items-center py-6">
           <ScribbleHeart

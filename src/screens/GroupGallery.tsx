@@ -23,6 +23,7 @@ import {
   type ReactionRow,
 } from '../lib/reactions';
 import { listComments, addComment, timeAgo, type Comment } from '../lib/comments';
+import { haptic } from '../lib/haptics';
 import { supabase } from '../lib/supabase';
 import {
   ArrowUp,
@@ -34,6 +35,7 @@ import {
   Pencil,
   Play,
   Plus,
+  RefreshCw,
   Check,
   Copy,
   Settings as SettingsIcon,
@@ -47,10 +49,15 @@ import { CelebrationToast, Confetti, randomCelebration } from '../components/Con
 import { PhotoMenu } from '../components/PhotoMenu';
 import { Collage } from '../components/Collage';
 
-type Peer = { name: string; leftAt: number | null };
+type Peer = { name: string; avatar: string | null; leftAt: number | null };
 
 const PRESENCE_LINGER_MS = 3 * 60 * 1000; // stay "here" for 3 min after leaving — feels more fun
 const NEW_BADGE_LIMIT = 100;
+const PULL_THRESHOLD = 64; // px of rubber-band before release triggers a refresh
+const PULL_MAX = 110; // hard cap of the rubber-band travel
+
+// placeholder aspect ratios for the loading masonry (varied, like real cells)
+const SKELETON_RATIOS = ['4 / 5', '3 / 4', '1 / 1', '4 / 5', '3 / 4', '1 / 1', '4 / 5', '3 / 4'];
 
 /** The group itself: media grid, uploads, viewer, reactions, presence. */
 export function GroupGallery({
@@ -74,6 +81,7 @@ export function GroupGallery({
     { item: MediaItem; rect: { top: number; left: number; width: number; height: number } } | null
   >(null);
   const [peers, setPeers] = useState<Record<string, Peer>>({});
+  const [whoOpen, setWhoOpen] = useState(false);
   const [myName, setMyName] = useState('');
   const [owners, setOwners] = useState<Record<string, { name: string; avatar: string | null }>>({});
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
@@ -93,6 +101,12 @@ export function GroupGallery({
   const [copied, setCopied] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const firstNewRef = useRef<HTMLDivElement>(null);
+  // pull-to-refresh: rubber band + spinner, native-style (no dep)
+  const [pull, setPull] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshingRef = useRef(false);
+  const overlayOpenRef = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const canUpload = role === 'owner' || role === 'member';
   const ownerIdsFetched = useRef<Set<string>>(new Set());
@@ -242,7 +256,8 @@ export function GroupGallery({
           for (const [id, metas] of Object.entries(state)) {
             if (id === myId) continue;
             const name = metas[0]?.name ?? 'someone';
-            next[id] = { name, leftAt: null };
+            const avatar = (metas[0]?.avatar as string | null) ?? prev[id]?.avatar ?? null;
+            next[id] = { name, avatar, leftAt: null };
           }
           // keep departed peers visible for the linger window
           for (const [id, peer] of Object.entries(prev)) {
@@ -256,7 +271,13 @@ export function GroupGallery({
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
           const name = myNameRef.current || 'someone';
-          await channel.track({ name });
+          // broadcast my avatar so peers render real pfps, not initials
+          const { data: me } = await supabase
+            .from('profiles')
+            .select('avatar_path')
+            .eq('id', userId)
+            .maybeSingle();
+          await channel.track({ name, avatar: (me?.avatar_path as string | null) ?? null });
         }
       });
 
@@ -285,11 +306,108 @@ export function GroupGallery({
     return () => clearInterval(t);
   }, []);
 
+  // fill in peer avatars that presence metadata didn't carry (older sessions)
+  const peerAvatarsFetched = useRef(new Set<string>());
+  useEffect(() => {
+    const missing = Object.entries(peers)
+      .filter(([, p]) => !p.avatar)
+      .map(([id]) => id)
+      .filter((id) => !peerAvatarsFetched.current.has(id));
+    if (missing.length === 0) return;
+    missing.forEach((id) => peerAvatarsFetched.current.add(id));
+    supabase
+      .from('profiles')
+      .select('id, avatar_path')
+      .in('id', missing)
+      .then(({ data }) => {
+        setPeers((prev) => {
+          const next = { ...prev };
+          for (const p of data ?? []) {
+            const cur = next[p.id as string];
+            if (cur) next[p.id as string] = { ...cur, avatar: (p.avatar_path as string | null) ?? null };
+          }
+          return next;
+        });
+      });
+  }, [peers]);
+
   useEffect(() => {
     if (!celebration) return;
     const t = setTimeout(() => setCelebration(null), 3000);
     return () => clearTimeout(t);
   }, [celebration]);
+
+  // ---------- pull-to-refresh ----------
+  // window-level scroll is gated to scrollY === 0; touchmove must be
+  // non-passive so the page doesn't bounce while we stretch
+
+  const doRefresh = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    setRefreshing(true);
+    haptic.success();
+    // hold the spinner long enough to register as intentional
+    const minDelay = new Promise((resolve) => setTimeout(resolve, 700));
+    await Promise.all([
+      minDelay,
+      listMedia(group.id).then(setItems).catch(() => {}),
+      listReactions(group.id).then(setReactions).catch(() => {}),
+    ]);
+    refreshingRef.current = false;
+    setRefreshing(false);
+  }, [group.id]);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    let startY = 0;
+    let pulling = false;
+    let distance = 0;
+
+    const onStart = (e: TouchEvent) => {
+      if (refreshingRef.current || overlayOpenRef.current || window.scrollY > 0) return;
+      startY = e.touches[0]?.clientY ?? 0;
+      pulling = true;
+      distance = 0;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!pulling) return;
+      if (window.scrollY > 0) {
+        pulling = false;
+        setPull(0);
+        return;
+      }
+      const dy = (e.touches[0]?.clientY ?? 0) - startY;
+      if (dy <= 0) {
+        if (distance !== 0) setPull(0);
+        distance = 0;
+        return;
+      }
+      e.preventDefault();
+      // resistive rubber band: quick at first, tighter the further you stretch
+      distance = Math.min(dy * 0.45, PULL_MAX);
+      setPull(distance);
+    };
+    const onEnd = () => {
+      if (!pulling) return;
+      pulling = false;
+      const fired = distance >= PULL_THRESHOLD;
+      distance = 0;
+      setPull(0);
+      if (fired) void doRefresh();
+    };
+
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+    };
+  }, [doRefresh]);
 
   // ---------- actions ----------
 
@@ -360,6 +478,7 @@ export function GroupGallery({
 
   const react = useCallback(
     async (mediaId: string, emoji: string) => {
+      haptic.light();
       // optimistic toggle; realtime reconciles
       setReactions((prev) => {
         const existing = prev.find(
@@ -396,6 +515,7 @@ export function GroupGallery({
 
   async function copyValue(text: string) {
     await navigator.clipboard.writeText(text);
+    haptic.success();
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   }
@@ -414,8 +534,32 @@ export function GroupGallery({
   const peerList = Object.entries(peers);
   const hereNow = peerList.filter(([, p]) => p.leftAt === null).length;
 
+  // pull-to-refresh stays off whenever any overlay owns the screen
+  overlayOpenRef.current =
+    viewerIndex !== null || menu !== null || membersOpen || settingsOpen || collageOpen || nameModalOpen;
+
   return (
-    <div className="safe-top safe-bottom relative flex min-h-dvh flex-col">
+    <div ref={rootRef} className="safe-top safe-bottom relative flex min-h-dvh flex-col">
+      {(pull > 0 || refreshing) && (
+        <div
+          className="pull-spinner pointer-events-none absolute inset-x-0 top-16 z-[5] flex justify-center"
+          style={{
+            transform: `translateY(${Math.max(0, pull - PULL_THRESHOLD)}px)`,
+            opacity: refreshing ? 1 : Math.min(1, pull / PULL_THRESHOLD),
+          }}
+        >
+          <span className="grid size-8 place-items-center rounded-full border border-line bg-surface text-magenta shadow-lg">
+            <RefreshCw
+              size={15}
+              strokeWidth={2.5}
+              className={refreshing ? 'animate-spin' : undefined}
+              style={
+                refreshing ? undefined : { transform: `rotate(${(pull / PULL_THRESHOLD) * 180}deg)` }
+              }
+            />
+          </span>
+        </div>
+      )}
       <header className="safe-top-sticky sticky top-0 z-10 flex min-h-14 items-center justify-between border-b border-line bg-ink/85 px-4 backdrop-blur-lg">
         <button
           onClick={() => navigate('/')}
@@ -445,28 +589,69 @@ export function GroupGallery({
       </header>
 
       {/* presence row + collage entry */}
-      <div className="flex min-h-11 items-center justify-between px-4 pt-3">
+      <div className="relative flex min-h-11 items-center justify-between px-4 pt-3">
         {peerList.length > 0 && (
-          <div className="flex items-center gap-2">
-            <div className="flex -space-x-2">
-              {peerList.slice(0, 4).map(([id, peer]) => (
-                <span
-                  key={id}
-                  title={peer.name}
-                  className={`grid size-7 place-items-center rounded-full border-2 text-[0.65rem] font-black ${
-                    peer.leftAt
-                      ? 'border-line bg-card text-muted opacity-60'
-                      : 'border-ink bg-magenta text-white'
-                  }`}
-                >
-                  {peer.name.charAt(0).toUpperCase()}
-                </span>
-              ))}
-            </div>
-            <span className="text-xs text-muted">
-              {hereNow > 0 ? `${hereNow} here` : 'just left'}
-            </span>
-          </div>
+          <>
+            <button
+              onClick={() => {
+                haptic.light();
+                setWhoOpen((v) => !v);
+              }}
+              className="no-select flex items-center gap-2 transition active:scale-95"
+            >
+              <div className="flex -space-x-2">
+                {peerList.slice(0, 4).map(([id, peer]) => (
+                  <img
+                    key={id}
+                    src={avatarFor(peer.avatar, id)}
+                    alt=""
+                    title={peer.name}
+                    className={`size-7 rounded-full border-2 object-cover ${
+                      peer.leftAt ? 'border-line opacity-50 grayscale' : 'border-ink'
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="text-xs text-muted">
+                {hereNow > 0 ? `${hereNow} here` : 'just left'}
+              </span>
+            </button>
+            {whoOpen && (
+              <div className="absolute left-4 top-full z-30 mt-1 w-60 rounded-card border border-line bg-surface p-2 shadow-[0_16px_40px_rgba(0,0,0,0.55)]">
+                <p className="px-2 pb-1 pt-1.5 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted">
+                  right now
+                </p>
+                {peerList
+                  .sort(([, a], [, b]) => (a.leftAt ?? 0) - (b.leftAt ?? 0))
+                  .map(([id, peer]) => (
+                    <div key={id} className="flex items-center gap-2.5 px-2 py-1.5">
+                      <span className="relative">
+                        <img
+                          src={avatarFor(peer.avatar, id)}
+                          alt=""
+                          className={`size-8 rounded-full object-cover ring-1 ring-line ${
+                            peer.leftAt ? 'opacity-50 grayscale' : ''
+                          }`}
+                        />
+                        {!peer.leftAt && (
+                          <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-magenta ring-2 ring-surface" />
+                        )}
+                      </span>
+                      <span
+                        className={`min-w-0 flex-1 truncate text-sm font-bold ${
+                          peer.leftAt ? 'text-muted' : 'text-paper'
+                        }`}
+                      >
+                        {peer.name}
+                      </span>
+                      <span className="text-[0.65rem] text-muted">
+                        {peer.leftAt ? 'left' : 'here'}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </>
         )}
         {(items?.length ?? 0) >= 2 && (
           <div className="flex items-center gap-2">
@@ -503,12 +688,16 @@ export function GroupGallery({
 
       {guest && (
         <p className="mx-4 mt-3 rounded-2xl border border-line bg-card px-4 py-2.5 text-center text-xs text-muted">
-          You&apos;re a guest — sign up on Home to keep this group in your account.
+          You&apos;re a guest, sign up on Home to keep this group in your account.
         </p>
       )}
 
       {items === null ? (
-        <p className="grid flex-1 place-items-center text-muted">Loading…</p>
+        <main className="columns-2 flex-1 gap-2 px-2 pb-28 pt-7 sm:columns-3 [&>*]:mb-2 [&>*]:break-inside-avoid">
+          {SKELETON_RATIOS.map((ratio, i) => (
+            <div key={i} className="animate-pulse rounded-xl bg-surface" style={{ aspectRatio: ratio }} />
+          ))}
+        </main>
       ) : items.length === 0 ? (
         <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-24 text-center">
           <div className="max-w-64 rounded-card border border-dashed border-line px-6 py-8">
@@ -521,7 +710,13 @@ export function GroupGallery({
       ) : (
         <main className="columns-2 flex-1 gap-2 px-2 pb-28 pt-7 sm:columns-3 [&>*]:mb-2 [&>*]:break-inside-avoid">
           {items.map((item, i) => (
-            <div key={item.id} ref={i === 0 ? firstNewRef : undefined} className="relative">
+            <div
+              key={item.id}
+              ref={i === 0 ? firstNewRef : undefined}
+              className="row-in relative"
+              // staggered rise; realtime-prepended cells mount fresh and slide in alone
+              style={{ animationDelay: `${Math.min(i * 35, 350)}ms` }}
+            >
               {newIds.has(item.id) && (
                 <span className="absolute -top-1 left-2 z-[5] rounded-full bg-magenta px-1.5 py-0.5 text-[0.6rem] font-black tracking-wider text-white">
                   NEW
@@ -569,7 +764,10 @@ export function GroupGallery({
       {canUpload && (
         <>
           <button
-            onClick={() => fileInput.current?.click()}
+            onClick={() => {
+              haptic.light();
+              fileInput.current?.click();
+            }}
             disabled={uploading}
             aria-label="Add photos or videos"
             className="no-select fixed right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
@@ -952,13 +1150,14 @@ function GridCell({
           <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1">
             {topReactions.map(([emoji, count]) => (
               <button
-                key={emoji}
+                // keyed by count so a change remounts and re-plays the spring pop
+                key={`${emoji}-${count}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onReact(emoji);
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="no-select flex items-center gap-0.5 rounded-full bg-black/65 px-2 py-1 text-base backdrop-blur-sm transition active:scale-125"
+                className="no-select reaction-pop flex items-center gap-0.5 rounded-full bg-black/65 px-2 py-1 text-base backdrop-blur-sm transition active:scale-125"
               >
                 {emoji}
                 {count > 1 && <span className="text-[0.65rem] font-bold text-white/80">{count}</span>}
@@ -1043,6 +1242,8 @@ function Viewer({
   const touch = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  // Instagram-style double-tap ❤️: each burst remounts the overlay via key
+  const [heartBurst, setHeartBurst] = useState(0);
   const pinch = useRef<{ dist: number; scale: number } | null>(null);
   const panStart = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const lastTap = useRef(0);
@@ -1171,14 +1372,16 @@ function Viewer({
       setPan({ x: 0, y: 0 });
     }
 
+
     if (!wasPinch && start?.axis === 'x' && zoom === 1 && Math.abs(dragX) > 56) {
       if (dragX < 0 && next) onIndex(index + 1);
       else if (dragX > 0 && prev) onIndex(index - 1);
     } else if (!wasPinch && !start?.axis && zoom === 1) {
-      // double-tap toggles zoom
+      // double-tap = big ❤️ (Instagram-style). Pinch stays the zoom gesture.
       const now = Date.now();
       if (now - lastTap.current < 300) {
-        setZoom(2.5);
+        setHeartBurst((b) => b + 1);
+        onReact(item.id, '❤️');
         lastTap.current = 0;
       } else {
         lastTap.current = now;
@@ -1191,6 +1394,7 @@ function Viewer({
   async function send() {
     const body = draft.trim();
     if (!body) return;
+    haptic.light();
     setDraft('');
     setComments((p) => [
       ...(p ?? []),
@@ -1207,6 +1411,7 @@ function Viewer({
   }
 
   async function remove() {
+    haptic.warn();
     if (!confirm('Delete this? This cannot be undone.')) return;
     setBusy(true);
     setError(null);
@@ -1271,7 +1476,7 @@ function Viewer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-black/95">
+    <div className="viewer-in fixed inset-0 z-50 flex flex-col overflow-hidden bg-black/95">
       {/* ambient glow: tiny blurred thumb stretched behind, ~free on GPU */}
       <div aria-hidden className="absolute inset-0">
         <img
@@ -1358,6 +1563,16 @@ function Viewer({
               </div>
             </div>
           ))}
+
+          {/* double-tap ❤️ burst */}
+          {heartBurst > 0 && (
+            <div
+              key={heartBurst}
+              className="pointer-events-none absolute inset-0 z-20 grid place-items-center"
+            >
+              <span className="heart-pop text-[6rem] drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]">❤️</span>
+            </div>
+          )}
         </div>
       </main>
 
@@ -1443,9 +1658,10 @@ function Viewer({
             const count = reactionRows.filter((r) => r.emoji === emoji).length;
             return (
               <button
-                key={emoji}
+                // keyed by mine+count so a change remounts and re-plays the spring pop
+                key={`${emoji}-${mine ? 'on' : 'off'}-${count}`}
                 onClick={() => onReact(item.id, emoji)}
-                className={`flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-2 text-[1.8rem] leading-none transition active:scale-90 ${
+                className={`reaction-pop flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-2 text-[1.8rem] leading-none transition active:scale-90 ${
                   mine ? 'bg-magenta-tint ring-1 ring-magenta' : ''
                 }`}
               >

@@ -9,13 +9,10 @@ export type Profile = {
 
 export function avatarUrl(path: string | null): string | null {
   if (!path) return null;
-  // dicebear spec stored in avatar_path ('dicebear:<style>/<seed>')
+  // dicebear spec stored in avatar_path ('dicebear:<style>/<seed>?skin=..')
   if (path.startsWith('dicebear:')) {
-    const spec = path.slice('dicebear:'.length);
-    const slash = spec.indexOf('/');
-    const style = slash === -1 ? spec : spec.slice(0, slash);
-    const seed = slash === -1 ? 'shaka' : spec.slice(slash + 1);
-    return dicebearUrl(style, seed);
+    const spec = parseDiceSpec(path);
+    return spec ? dicebearUrl(spec.style, spec.seed, spec) : null;
   }
   return `${SUPABASE_URL}/storage/v1/object/public/avatars/${path}`;
 }
@@ -33,8 +30,62 @@ export const DICEBEAR_STYLES = [
   { key: 'avataaars', label: 'classic' },
 ] as const;
 
-export function dicebearUrl(style: string, seed: string): string {
-  return `https://api.dicebear.com/9.x/${style}/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
+/** A fully-specified dicebear look — every knob the avatar maker exposes. */
+export type DiceSpec = {
+  style: string;
+  seed: string;
+  skin?: string; // hex without '#'
+  hair?: string; // hex without '#'
+  bg?: string; // hex without '#'
+  glasses?: boolean;
+  earrings?: boolean;
+};
+
+const DEFAULT_BG = 'b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf';
+
+/** Build the dicebear CDN url. Extra knobs are ignored by styles that lack them. */
+export function dicebearUrl(style: string, seed: string, opts: Partial<DiceSpec> = {}): string {
+  const p = new URLSearchParams();
+  p.set('seed', seed);
+  p.set('backgroundColor', opts.bg ?? DEFAULT_BG);
+  if (opts.skin) p.set('skinColor', opts.skin);
+  if (opts.hair) p.set('hairColor', opts.hair);
+  if (opts.glasses !== undefined) p.set('glassesProbability', opts.glasses ? '100' : '0');
+  if (opts.earrings !== undefined) p.set('earringsProbability', opts.earrings ? '100' : '0');
+  return `https://api.dicebear.com/9.x/${style}/svg?${p.toString()}`;
+}
+
+/** Encode a spec into the compact `dicebear:<style>/<seed>?skin=..&hair=..` path. */
+export function encodeDiceSpec(spec: DiceSpec): string {
+  const q: string[] = [];
+  if (spec.skin) q.push(`skin=${spec.skin}`);
+  if (spec.hair) q.push(`hair=${spec.hair}`);
+  if (spec.bg) q.push(`bg=${spec.bg}`);
+  if (spec.glasses !== undefined) q.push(`glasses=${spec.glasses ? '1' : '0'}`);
+  if (spec.earrings !== undefined) q.push(`earrings=${spec.earrings ? '1' : '0'}`);
+  const query = q.length > 0 ? `?${q.join('&')}` : '';
+  return `dicebear:${spec.style}/${encodeURIComponent(spec.seed)}${query}`;
+}
+
+/** Parse a stored dicebear path (with or without the option suffix). */
+export function parseDiceSpec(path: string | null | undefined): DiceSpec | null {
+  if (!path || !path.startsWith('dicebear:')) return null;
+  const [body = '', query = ''] = path.slice('dicebear:'.length).split('?');
+  const slash = body.indexOf('/');
+  const style = slash === -1 ? body : body.slice(0, slash);
+  const rawSeed = slash === -1 ? '' : body.slice(slash + 1);
+  const seed = decodeURIComponent(rawSeed);
+  if (!style || !seed) return null;
+  const params = new URLSearchParams(query);
+  return {
+    style,
+    seed,
+    skin: params.get('skin') ?? undefined,
+    hair: params.get('hair') ?? undefined,
+    bg: params.get('bg') ?? undefined,
+    glasses: params.has('glasses') ? params.get('glasses') === '1' : undefined,
+    earrings: params.has('earrings') ? params.get('earrings') === '1' : undefined,
+  };
 }
 
 /**
@@ -55,12 +106,8 @@ export function randomAvatarSeed(): string {
 }
 
 /** Save a customized dicebear as the profile avatar. */
-export async function setAvatarSpec(
-  userId: string,
-  style: string,
-  seed: string,
-): Promise<string> {
-  const path = `dicebear:${style}/${seed}`;
+export async function setAvatarSpec(userId: string, spec: DiceSpec): Promise<string> {
+  const path = encodeDiceSpec(spec);
   const { error } = await supabase
     .from('profiles')
     .update({ avatar_path: path })
