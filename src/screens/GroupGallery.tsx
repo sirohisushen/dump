@@ -416,7 +416,7 @@ export function GroupGallery({
 
   return (
     <div className="safe-top safe-bottom relative flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-line bg-ink/85 px-4 backdrop-blur-lg">
+      <header className="safe-top-sticky sticky top-0 z-10 flex min-h-14 items-center justify-between border-b border-line bg-ink/85 px-4 backdrop-blur-lg">
         <button
           onClick={() => navigate('/')}
           className="no-select -ml-2 px-2 py-1 text-[0.95rem] text-muted"
@@ -549,7 +549,10 @@ export function GroupGallery({
       )}
 
       {uploading && (
-        <div className="fixed inset-x-4 bottom-24 z-20 rounded-2xl border border-line bg-surface px-4 py-3">
+        <div
+          className="fixed inset-x-4 z-20 rounded-2xl border border-line bg-surface px-4 py-3"
+          style={{ bottom: 'calc(6rem + env(safe-area-inset-bottom))' }}
+        >
           <p className="truncate text-sm font-bold">
             Uploading {progress.done + 1}/{progress.total}
           </p>
@@ -569,7 +572,8 @@ export function GroupGallery({
             onClick={() => fileInput.current?.click()}
             disabled={uploading}
             aria-label="Add photos or videos"
-            className="no-select fixed bottom-6 right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
+            className="no-select fixed right-4 z-20 grid size-14 place-items-center rounded-full bg-magenta text-white shadow-[0_12px_32px_rgba(255,30,86,0.4)] transition active:scale-95 disabled:opacity-50"
+            style={{ bottom: 'calc(1.5rem + env(safe-area-inset-bottom))' }}
           >
             <Plus size={28} strokeWidth={2.5} />
           </button>

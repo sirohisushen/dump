@@ -38,6 +38,9 @@ body {
   text-rendering: optimizeLegibility;
   /* native feel: no double-tap zoom delay on taps */
   touch-action: manipulation;
+  /* landscape notches: keep content off the camera cutout */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 /* ---- screen transitions (native-style slide-fade, GPU only) ---- */
@@ -114,6 +117,15 @@ body {
 }
 .safe-bottom {
   padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+}
+/* Sticky headers: the container's safe-top scrolls away, the header doesn't */
+.safe-top-sticky {
+  padding-top: env(safe-area-inset-top);
+}
+/* Landscape notches / home-indicator sides */
+.safe-left-right {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 /* Disable text selection / callouts on chrome-like UI (keep it on media) */

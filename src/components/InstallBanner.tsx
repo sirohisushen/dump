@@ -1,95 +1,101 @@
 import { useEffect, useState } from 'react';
-
-type InstallEvent = Event & {
-  prompt: () => Promise<void>;
-};
+import {
+  isIos,
+  isInstalled,
+  markDismissed,
+  onInstallStateChange,
+  promptInstall,
+  shouldShowBanner,
+} from '../lib/pwa';
+import { LogoMark } from './Logo';
+import { InstallGuideSheet } from './InstallGuideSheet';
 
 /**
- * "Add to Home Screen" banner.
- * - Chrome/Android: uses the native beforeinstallprompt flow.
- * - iOS Safari: shows the manual Share → Add to Home Screen steps
- *   (Apple doesn't allow scripted install prompts).
- * - Hidden once installed (standalone) or dismissed.
+ * "Add to Home Screen" banner — functionality only, the design is the
+ * original one. Behaviour:
+ * - Chrome/Android: the native beforeinstallprompt flow; Install fires
+ *   the stored event's prompt() and reads userChoice. If no prompt event
+ *   was ever captured (browser didn't offer one), falls back to the
+ *   scribble instructions sheet.
+ * - iPhone Safari: no prompt exists — the Install button opens the
+ *   scribble tutorial (Share → Add to Home Screen).
+ * - Hidden once installed (standalone / appinstalled), or for 7 days
+ *   after a dismissal.
  */
 export function InstallBanner() {
-  const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
-  const [platform, setPlatform] = useState<'chrome' | 'ios' | null>(null);
-  const [visible, setVisible] = useState(false);
-  const [installed, setInstalled] = useState(false);
+  const [show, setShow] = useState(() => shouldShowBanner());
+  const [sheet, setSheet] = useState(false);
 
-  useEffect(() => {
-    const standalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
-    if (standalone) return;
-
-    if (localStorage.getItem('dump:install-dismissed') === '1') return;
-
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    setPlatform(isIOS ? 'ios' : 'chrome');
-    setVisible(true);
-
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstallEvent(e as InstallEvent);
-    };
-    const onInstalled = () => {
-      setInstalled(true);
-      setVisible(false);
-    };
-    window.addEventListener('beforeinstallprompt', onPrompt);
-    window.addEventListener('appinstalled', onInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt);
-      window.removeEventListener('appinstalled', onInstalled);
-    };
-  }, []);
-
-  if (!visible || installed) return null;
+  // Re-evaluate on every install-state change: a captured prompt event
+  // enables the native flow; appinstalled hides the banner instantly.
+  useEffect(
+    () =>
+      onInstallStateChange(() => {
+        setShow(shouldShowBanner());
+      }),
+    [],
+  );
 
   function dismiss() {
-    localStorage.setItem('dump:install-dismissed', '1');
-    setVisible(false);
+    markDismissed(); // remember WHEN — gone for 7 days, not forever
+    setShow(false);
   }
 
   async function install() {
-    if (installEvent) {
-      await installEvent.prompt();
-      setVisible(false);
+    const outcome = await promptInstall();
+    if (outcome === 'accepted') {
+      // appinstalled also fires and updates state; hide right away
+      setShow(false);
+    } else if (outcome === 'unavailable') {
+      setSheet(true); // no prompt event — show manual instructions
     }
+    // 'dismissed': user closed the native dialog — leave the banner up
   }
 
+  if (!show || isInstalled()) return null;
+
+  const ios = isIos();
+
   return (
-    <div className="mb-3 flex items-center gap-3 rounded-card border border-line bg-card px-4 py-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-magenta text-lg font-black text-white">
-        🤙
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold">Add dump to your home screen</p>
-        {platform === 'ios' ? (
-          <p className="text-xs text-muted">
-            Tap <span className="font-bold text-paper">Share</span> ↑ then{' '}
-            <span className="font-bold text-paper">Add to Home Screen</span>
-          </p>
-        ) : (
-          <p className="text-xs text-muted">Full-screen app feel, opens like native.</p>
+    <>
+      <div className="mb-3 flex items-center gap-3 rounded-card border border-line bg-card px-4 py-3">
+        <LogoMark size={40} className="rounded-xl" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold">Add dump to your home screen</p>
+          {ios ? (
+            <p className="text-xs text-muted">
+              Tap <span className="font-bold text-paper">Share</span> ↑ then{' '}
+              <span className="font-bold text-paper">Add to Home Screen</span>
+            </p>
+          ) : (
+            <p className="text-xs text-muted">Full-screen app feel, opens like native.</p>
+          )}
+        </div>
+        {!ios && (
+          <button
+            onClick={install}
+            className="no-select shrink-0 rounded-full bg-magenta px-3.5 py-1.5 text-xs font-black text-white transition active:scale-95"
+          >
+            Install
+          </button>
         )}
-      </div>
-      {platform === 'chrome' && (
+        {ios && (
+          <button
+            onClick={() => setSheet(true)}
+            className="no-select shrink-0 rounded-full bg-magenta px-3.5 py-1.5 text-xs font-black text-white transition active:scale-95"
+          >
+            How?
+          </button>
+        )}
         <button
-          onClick={install}
-          className="no-select shrink-0 rounded-full bg-magenta px-3.5 py-1.5 text-xs font-black text-white transition active:scale-95"
+          onClick={dismiss}
+          aria-label="Dismiss"
+          className="no-select shrink-0 px-1 text-muted transition active:opacity-60"
         >
-          Install
+          ✕
         </button>
-      )}
-      <button
-        onClick={dismiss}
-        aria-label="Dismiss"
-        className="no-select shrink-0 px-1 text-muted transition active:opacity-60"
-      >
-        ✕
-      </button>
-    </div>
+      </div>
+      {sheet && <InstallGuideSheet onClose={() => setSheet(false)} />}
+    </>
   );
 }

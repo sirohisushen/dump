@@ -4,6 +4,8 @@ import type { User } from '@supabase/supabase-js';
 import { Button } from '../components/Button';
 import { supabase } from '../lib/supabase';
 import { listMyGroups } from '../lib/groups';
+import { purgeImageCache, isInstalled, onInstallStateChange, promptInstall } from '../lib/pwa';
+import { InstallGuideSheet } from '../components/InstallGuideSheet';
 import {
   avatarUrl,
   dicebearUrl,
@@ -103,8 +105,26 @@ export function Profile() {
   }
 
   async function signOut() {
+    // privacy: drop cached album photos before the session ends
+    await purgeImageCache();
     await supabase.auth.signOut();
     navigate('/');
+  }
+
+  // ---- install app (fallback for users who dismissed the banner) ----
+  const [showInstall, setShowInstall] = useState(() => !isInstalled());
+  const [installSheet, setInstallSheet] = useState(false);
+  useEffect(
+    () =>
+      onInstallStateChange(() => {
+        // hide the item the moment the app is installed
+        setShowInstall(!isInstalled());
+      }),
+    [],
+  );
+  async function installApp() {
+    const outcome = await promptInstall();
+    if (outcome === 'unavailable') setInstallSheet(true); // iOS or no prompt event
   }
 
   const uploadedUrl = avatarUrl(profile?.avatarPath ?? null);
@@ -252,6 +272,12 @@ export function Profile() {
       </main>
 
       <footer className="space-y-3 pb-24">
+        {/* fallback entry point for users who dismissed the banner */}
+        {showInstall && (
+          <Button variant="ghost" onClick={installApp}>
+            Install app
+          </Button>
+        )}
         {user?.is_anonymous ? (
           <Button onClick={() => supabase.auth.linkIdentity({ provider: 'google', options: { redirectTo: window.location.origin } }).catch(() => {})}>
             Sign up with Google
@@ -269,6 +295,7 @@ export function Profile() {
           <Link to="/terms" className="underline">terms</Link>
         </p>
       </footer>
+      {installSheet && <InstallGuideSheet onClose={() => setInstallSheet(false)} />}
     </div>
   );
 }

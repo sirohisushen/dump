@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RoughAnnotation } from 'rough-notation/lib/model';
 import { supabase } from '../lib/supabase';
 import { dicebearUrl, DICEBEAR_STYLES, randomAvatarSeed, setAvatarSpec } from '../lib/profile';
-import { ShakaMark } from './Logo';
+import { LogoMark } from './Logo';
 import {
   ScribbleArrow,
   ScribbleBurst,
@@ -93,7 +93,7 @@ export function Onboarding() {
       visual: (
         <div className="relative grid place-items-center py-4">
           <ScribbleBurst className="absolute size-52 text-paper/70" style={{ animationDelay: '0.15s' }} />
-          <ShakaMark size={96} />
+          <LogoMark size={96} />
           <ScribbleArrow
             className="absolute -right-6 bottom-2 size-20 rotate-[24deg] text-magenta"
             style={{ animationDelay: '0.6s' }}

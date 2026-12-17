@@ -363,7 +363,7 @@ export function Home() {
 
   return (
     <div className="safe-top safe-bottom flex min-h-dvh flex-col px-4">
-      <header className="sticky top-0 z-10 flex h-14 items-center justify-between bg-ink/85 backdrop-blur-lg">
+      <header className="safe-top-sticky sticky top-0 z-10 flex min-h-14 items-center justify-between bg-ink/85 backdrop-blur-lg">
         <Logo size={20} />
         <button
           onClick={() => navigate('/profile')}

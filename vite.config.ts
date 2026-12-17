@@ -8,10 +8,18 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      // 'prompt': a new service worker WAITS instead of auto-activating, so
+      // the app can show "Update available, tap to refresh" (see UpdateToast).
+      registerType: 'prompt',
+      includeAssets: ['favicon.png', 'apple-touch-icon.png'],
+      // The SW is hand-written in src/sw.ts (app shell + offline fallback +
+      // capped "dump-images" runtime cache); the plugin only injects the
+      // precache manifest and generates the manifest.webmanifest below.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       // serve manifest + SW in dev too, so install/pwa behaves like production
-      devOptions: { enabled: true },
+      devOptions: { enabled: true, type: 'module' },
       manifest: {
         name: 'dump',
         short_name: 'dump',
@@ -22,34 +30,10 @@ export default defineConfig({
         orientation: 'portrait',
         start_url: '/',
         icons: [
-          { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-          { src: '/icon-maskable.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
-        ],
-      },
-      workbox: {
-        // Keep v1 minimal: app shell precache + media runtime cache.
-        navigateFallback: '/index.html',
-        runtimeCaching: [
-          {
-            // original photos/videos from Supabase Storage — immutable per path
-            urlPattern: /\/storage\/v1\/object\/public\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'media-orig',
-              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [200] },
-            },
-          },
-          {
-            // ImageKit thumbnails carry the ?tr=w- transform param
-            urlPattern: /\?tr=w-/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'media-thumbs',
-              expiration: { maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [200] },
-            },
-          },
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
     }),

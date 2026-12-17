@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
-import { Logo, ShakaMark } from '../components/Logo';
+import { Logo, LogoFull } from '../components/Logo';
 
 /** First-run screen. Signed-out users only. */
 export function Welcome() {
@@ -13,8 +13,8 @@ export function Welcome() {
       </header>
 
       <main className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <ShakaMark size={96} />
-        <h1 className="text-5xl font-black tracking-tighter">dump</h1>
+        <LogoFull size={112} />
+        <h1 className="sr-only">dump</h1>
         <p className="max-w-72 text-[0.95rem] leading-relaxed text-muted">
           Every photo and video from the hangout, in one place. No more
           &ldquo;send me the pics&rdquo; in the group chat.

@@ -15,10 +15,12 @@ import { CreateGroup } from './screens/CreateGroup';
 import { GroupEntry } from './screens/GroupEntry';
 import { Profile } from './screens/Profile';
 import { BottomNav } from './components/BottomNav';
-import { ShakaMark } from './components/Logo';
+import { LogoFull } from './components/Logo';
 import { PrivacyPolicy, Terms } from './screens/Legal';
 import { Review } from './screens/Review';
 import { DemoGroup } from './screens/DemoGroup';
+import { UpdateToast } from './components/UpdateToast';
+import './lib/pwa'; // registers install-event listeners before anything mounts
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -40,6 +42,7 @@ export function App() {
 
   return (
     <BrowserRouter>
+      <UpdateToast />
       {session && <BottomNav />}
       <Shell session={session} />
     </BrowserRouter>
@@ -108,10 +111,7 @@ function AuthGate({ session }: { session: Session | null }) {
 function Splash() {
   return (
     <div className="grid min-h-dvh place-items-center">
-      <div className="flex flex-col items-center gap-4">
-        <ShakaMark size={72} />
-        <span className="text-2xl font-black tracking-tighter">dump</span>
-      </div>
+      <LogoFull size={128} />
     </div>
   );
 }
