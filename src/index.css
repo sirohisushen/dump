@@ -329,6 +329,12 @@ body {
 }
 
 /* ---- stories ---- */
+/* die-cut sticker frame (baseuikit) */
+.die-cut {
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.25),
+    0 8px 20px rgba(0, 0, 0, 0.25);
+}
 /* hide scrollbars on the story bubble row */
 .no-scrollbar {
   scrollbar-width: none;
