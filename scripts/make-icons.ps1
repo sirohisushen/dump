@@ -1,5 +1,5 @@
 # make-icons.ps1 - generate all app icons + favicon from the coded "d." mark
-# (the logo in "code (3).html": Inter Black "d" + dot on an accent squircle,
+# (the logo in "uireference.html": Inter Black "d" + dot on an accent squircle,
 # 22.5% radius, mark at 72% of the tile). Drawn with GDI+; uses Segoe UI Black
 # as the closest rasterized stand-in for Inter Black (Inter is not installed
 # on this machine).
@@ -41,7 +41,7 @@ function New-Icon([int]$size, [bool]$rounded, [string]$outPath) {
     $g.FillRectangle($accentBrush, 0, 0, $size, $size)
   }
 
-  # the mark occupies 72% of the tile, centered — code3 coordinates
+  # the mark occupies 72% of the tile, centered — uireference.html coordinates
   # (viewBox 120: text baseline x=52 y=92 size 96, dot cx=92 cy=83 r=10.5,
   # offset 16.8 and scaled by 0.72)
   $s = $size / 120.0

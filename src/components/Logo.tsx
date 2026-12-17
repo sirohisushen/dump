@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 
 /**
- * Brand logo — the coded "d." mark from code (3).html: Inter Black "d" + dot
+ * Brand logo — the coded "d." mark from uireference.html: Inter Black "d" + dot
  * on an accent squircle (22.5% radius, mark at 72% of the tile). Inline SVG,
  * tinted live by the active theme: badge = accent, mark = ink.
  * - LogoMark: small badge (header lockup, banner tile)
@@ -34,7 +34,7 @@ function MarkSvg({
       aria-hidden={ariaHidden || undefined}
     >
       <rect width="120" height="120" rx="27" fill="var(--color-magenta)" />
-      {/* the mark sits at 72% of the tile, like code3's .app-icon svg */}
+      {/* the mark sits at 72% of the tile, like uireference's .app-icon svg */}
       <g transform="translate(16.8 16.8) scale(0.72)">
         <text
           x="52"
